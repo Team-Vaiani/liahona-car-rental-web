@@ -83,15 +83,61 @@ export function Band({
   );
 }
 
-/** Page title block: one <h1>, optional description and action buttons. */
+/**
+ * The brand's title mark: a short gold rule with the eyebrow beside it. Opens page titles and section headings,
+ * so every page starts the same way.
+ */
+function TitleMark({ eyebrow }: { eyebrow?: string }) {
+  return (
+    <p className="flex items-center gap-3">
+      <span aria-hidden="true" className="h-0.5 w-10 rounded-full bg-accent" />
+      {eyebrow && <span className="eyebrow text-price">{eyebrow}</span>}
+    </p>
+  );
+}
+
+/** A section's heading block: the title mark, an <h2>, an optional line under it, and an action on the right. */
+export function SectionHeading({
+  id,
+  eyebrow,
+  title,
+  description,
+  action,
+  className,
+}: {
+  id: string;
+  eyebrow?: string;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("mb-8 flex flex-col gap-4 md:mb-10 md:flex-row md:items-end md:justify-between md:gap-6", className)}>
+      <div className="flex flex-col gap-3">
+        <TitleMark eyebrow={eyebrow} />
+        <h2 id={id} className="text-3xl md:text-4xl">
+          {title}
+        </h2>
+        {description && <p className="max-w-prose text-muted">{description}</p>}
+      </div>
+      {action && <div className="self-start md:self-auto">{action}</div>}
+    </div>
+  );
+}
+
+/** Page title block: the title mark, one <h1>, optional description and action buttons. */
 export function PageHeader({
   title,
+  eyebrow,
   description,
   actions,
   className,
   display = false,
 }: {
   title: string;
+  /** A short capitalised label beside the gold rule above the title. */
+  eyebrow?: string;
   description?: string;
   actions?: ReactNode;
   className?: string;
@@ -105,7 +151,8 @@ export function PageHeader({
         className,
       )}
     >
-      <div className={cn("flex flex-col", display ? "gap-4" : "gap-2")}>
+      <div className={cn("flex flex-col", display ? "gap-4" : "gap-3")}>
+        <TitleMark eyebrow={eyebrow} />
         <h1 className={display ? "text-display" : "text-4xl font-extrabold tracking-display md:text-5xl"}>{title}</h1>
         {description && <p className="max-w-prose text-lg text-muted">{description}</p>}
       </div>

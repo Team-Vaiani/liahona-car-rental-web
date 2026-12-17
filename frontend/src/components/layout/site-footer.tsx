@@ -17,6 +17,8 @@ export async function SiteFooter() {
       socialsTitle={content.footer.socialsTitle}
       legal={content.footer.legal}
       credit={content.footer.credit}
+      // The logo's navy closes every page (the .ink scope remaps the footer's colours).
+      className="ink border-t-0"
     />
   );
 }
