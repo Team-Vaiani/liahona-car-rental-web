@@ -1,4 +1,4 @@
-# Liahona Tours & Car Rental — website prototype
+# Liahona Tours & Car Rental — website 
 
 The website and booking system for **Liahona Tours & Car Rental** in Puerto Princesa, Palawan: a public site where
 visitors browse cars and vans, book and pay online, and ask for a personalized tour, plus an admin area (a small
