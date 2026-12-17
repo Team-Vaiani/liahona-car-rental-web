@@ -405,20 +405,12 @@ select t.ok((select count(*) from activities where author_id = '00000000-0000-00
 
 -- delivery and collection fees by area (PostGIS)
 set role anon;
-select t.ok(delivery_quote(10.7202, 122.5621) = '{"area":"city","name":"Iloilo City","delivery_fee":300,"collection_fee":300}'::jsonb, 'city centre: ₱300 each way');
-select t.ok(delivery_quote(10.8354, 122.4945) ->> 'area' = 'airport' and (delivery_quote(10.8354, 122.4945) ->> 'delivery_fee')::int = 600, 'airport: ₱600');
-select t.ok(delivery_quote(10.8420, 122.4945) ->> 'area' = 'airport', 'just outside the airport grounds still counts as the airport');
-select t.ok(delivery_quote(10.6950, 122.4700) ->> 'area' = 'city', 'Oton, next to the city, gets the city fee');
-select t.ok(delivery_quote(10.822262, 122.529001) ->> 'area' = 'airport', 'the Iloilo Airport Passenger Terminal shuttle stop in Santa Barbara counts as the airport');
-select t.ok(delivery_quote(10.8272, 122.5315) ->> 'area' = 'city', 'Santa Barbara town, near the airport, gets the city fee');
-select t.ok(delivery_quote(10.8799, 122.4819) ->> 'area' = 'city', 'Cabatuan town, near the airport, gets the city fee');
-select t.ok(delivery_quote(10.7757, 122.5447) ->> 'area' = 'city', 'Pavia, next to the city, gets the city fee');
-select t.ok(delivery_quote(10.7865, 122.5893) ->> 'area' = 'city', 'Leganes gets the city fee');
-select t.ok(delivery_quote(10.7806, 122.4658) ->> 'area' = 'city', 'San Miguel gets the city fee');
-select t.ok(delivery_quote(10.7449, 122.5302) ->> 'area' = 'city', 'the strip of north Iloilo City missing from the old outline gets the city fee');
-select t.ok(delivery_quote(10.6747, 122.3776) ->> 'area' = 'outside', 'Tigbauan is outside the delivery areas');
-select t.ok(delivery_quote(10.8217, 122.6075) ->> 'area' = 'outside', 'Zarraga is outside the delivery areas');
-select t.ok(delivery_quote(11.1077, 122.6414) ->> 'area' = 'outside', 'Passi is outside the delivery areas');
+select t.ok(delivery_quote(9.7392, 118.7353) = '{"area":"city","name":"Puerto Princesa City","delivery_fee":300,"collection_fee":300}'::jsonb, 'city centre: ₱300 each way');
+select t.ok(delivery_quote(9.7421, 118.7587) ->> 'area' = 'airport' and (delivery_quote(9.7421, 118.7587) ->> 'delivery_fee')::int = 600, 'airport: ₱600');
+select t.ok(delivery_quote(9.7500, 118.7587) ->> 'area' = 'airport', 'just outside the airport grounds still counts as the airport');
+select t.ok(delivery_quote(9.7856, 118.7378) ->> 'area' = 'city', 'north of the centre, within 8 km, gets the city fee');
+select t.ok(delivery_quote(9.9500, 118.7800) ->> 'area' = 'outside', 'Honda Bay side, past 8 km, is outside the delivery areas');
+select t.ok(delivery_quote(10.1950, 118.9250) ->> 'area' = 'outside', 'Sabang is outside the delivery areas');
 select t.ok(delivery_quote(null, null) is null, 'no pin, no quote');
 select t.expect_error($$select delivery_quote(95, 122)$$, 'invalid_input');
 select t.expect_error($$select delivery_zone_at_point(10.7, 122.5)$$, 'permission denied');
@@ -635,86 +627,6 @@ delete from rental_photos where photo_path = 'rentals/shown.jpg';
 select t.ok((select array_agg(photo_path) from rental_photos) = '{rentals/hidden.jpg}', 'the website editor switches on and deletes renter photos');
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
-
--- trips: the built-in ones are there; the Website editor adds, changes and hides them; visitors see only the ones shown
-select t.ok((select count(*) from trips) = 8, 'the trips start with the built-in ones');
-select t.ok((select jsonb_array_length(photos) from trips where slug = 'iloilo-city-to-caticlan') = 6, 'a built-in trip keeps its photos');
-set role anon;
-select t.expect_error($$insert into trips (slug, kind, name, price) values ('x', 'tours', 'X', 1)$$, 'row-level security');
-reset role;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
-set role authenticated;
-select t.expect_error($$insert into trips (slug, kind, name, price) values ('x', 'tours', 'X', 1)$$, 'row-level security');
-reset role;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
-set role authenticated;
-insert into trips (slug, kind, name, price, published) values ('sunset-cruise', 'tours', 'Sunset cruise', 5000, false);
-select t.ok((select count(*) from trips) = 9, 'the website editor sees every trip');
-select t.expect_error($$insert into trips (slug, kind, name, price) values ('sunset-cruise', 'tours', 'Again', 1)$$, 'trips_slug_key');
-select t.expect_error($$insert into trips (slug, kind, name, price) values ('Bad Slug', 'tours', 'X', 1)$$, 'trips_slug_check');
-select t.expect_error($$insert into trips (slug, kind, name, price) values ('boat', 'boat', 'X', 1)$$, 'trips_kind_check');
-update trips set published = false where slug = 'city-tour';
-reset role;
-set role anon;
-select t.ok((select count(*) from trips) = 7 and not exists (select 1 from trips where slug in ('city-tour', 'sunset-cruise')), 'visitors see only the trips shown');
-reset role;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
-set role authenticated;
-delete from trips where slug = 'sunset-cruise';
-select t.ok((select count(*) from trips) = 8, 'the website editor deletes trips');
-reset role;
-select set_config('request.jwt.claim.sub', '', false);
-
--- trip bookings: book a transfer or the van hire with a valid ID, pay, staff check the ID, decline and refund
-insert into storage.objects (bucket_id, name) values
-  ('booking-documents', 'uploads/71717171-7171-7171-7171-717171717171/validId.jpg'),
-  ('booking-documents', 'uploads/72727272-7272-7272-7272-727272727272/validId.jpg');
-\set tripdocs1 '''{"validId":{"path":"uploads/71717171-7171-7171-7171-717171717171/validId.jpg","fileName":"id.jpg"}}'''
-\set tripdocs2 '''{"validId":{"path":"uploads/72727272-7272-7272-7272-727272727272/validId.jpg"}}'''
-set role anon;
-select t.expect_error(format($$select create_trip_booking('airport-to-hotel', 'Iloilo Airport', 'Hotel', %L, '09:00', 1, 4, 'Tess', 'tess@example.com', '0917', '', %L, 1999)$$,
-  manila_today() + 2, :tripdocs1), 'price_changed');
-select t.expect_error(format($$select create_trip_booking('airport-to-hotel', 'Iloilo Airport', ' ', %L, '09:00', 1, 4, 'Tess', 'tess@example.com', '0917', '', %L, 2000)$$,
-  manila_today() + 2, :tripdocs1), 'invalid_input');
-select t.expect_error(format($$select create_trip_booking('city-tour', 'Hotel', null, %L, '09:00', 1, 4, 'Tess', 'tess@example.com', '0917', '', %L, 9000)$$,
-  manila_today() + 2, :tripdocs1), 'not_found');
-select t.expect_error(format($$select create_trip_booking('airport-to-hotel', 'Iloilo Airport', 'Hotel', %L, '09:00', 1, 4, 'Tess', 'tess@example.com', '0917', '', '{}', 2000)$$,
-  manila_today() + 2), 'invalid_input');
-insert into t.ids select 'tr1id', create_trip_booking('airport-to-hotel', 'Iloilo Airport', 'Days Hotel', manila_today() + 2, '09:00', 5, 4, 'Tess', 'Tess@example.com', '0917', 'Flight PR 2141', :tripdocs1::jsonb, 2000) -> 'booking' ->> 'id';
-select t.expect_error(format($$select create_trip_booking('private-van-with-driver', 'Hotel', null, %L, '08:00', 31, 10, 'Tess', 'tess@example.com', '0917', '', %L, 201500)$$,
-  manila_today() + 2, :tripdocs2), 'invalid_input');
-insert into t.ids select 'tr2id', create_trip_booking('private-van-with-driver', 'Hotel', 'ignored', manila_today() + 2, '08:00', 2, 10, 'Tess', 'tess@example.com', '0917', '', :tripdocs2::jsonb, 13000) -> 'booking' ->> 'id';
-reset role;
-select t.ok((select trip_name || '|' || trip_kind || '|' || days || '|' || total || '|' || return_location || '|' || (vehicle_id is null) || '|' || (return_date is null) || '|' || passengers
-  from bookings where id = (select v from t.ids where k='tr1id')::uuid) = 'Airport to Hotel (City Area)|transfers|1|2000|Days Hotel|true|true|4', 'a transfer is booked for one trip, with its drop-off place');
-select t.ok((select days || '|' || total || '|' || return_location from bookings where id = (select v from t.ids where k='tr2id')::uuid) = '2|13000|Hotel', 'the van hire is by the day and ends where it started');
-select t.ok((select array_agg(kind::text) from booking_documents where booking_id = (select v from t.ids where k='tr1id')::uuid) = '{validId}', 'a trip takes only the valid ID');
-select t.ok(booking_details((select v from t.ids where k='tr1id')::uuid, true) -> 'trip' ->> 'slug' = 'airport-to-hotel'
-  and jsonb_typeof(booking_details((select v from t.ids where k='tr1id')::uuid, true) -> 'vehicle') = 'null', 'trip booking details name the trip and no vehicle');
-select t.expect_error(format($$update bookings set passengers = 9 where id = %L$$, (select v from t.ids where k='tr1id')), 'invalid_transition');
-select t.expect_error($$insert into bookings (customer_id, pickup_location, return_location, pickup_date, pickup_time, days, daily_rate, vehicle_total, total)
-  select id, 'A', 'A', current_date, '10:00', 1, 100, 100, 100 from customers limit 1$$, 'check constraint');
--- paid online, then staff verify the ID: confirmed
-set role service_role;
-select start_payment_session(gen_random_uuid(), (select v from t.ids where k='tr1id')::uuid, 'qrph', 'qrph', 2000, 'paymongo', 'cs_tr1', 'https://checkout.paymongo.com/cs_tr1', now() + interval '1 hour');
-select t.ok(complete_payment_session('cs_tr1', 'pay_tr1') -> 'booking' ->> 'status' = 'pending', 'a paid trip waits for the ID check');
-select start_payment_session(gen_random_uuid(), (select v from t.ids where k='tr2id')::uuid, 'card', 'card', 13000, 'paymongo', 'cs_tr2', 'https://checkout.paymongo.com/cs_tr2', now() + interval '1 hour');
-select complete_payment_session('cs_tr2', 'pay_tr2');
-reset role;
-select t.ok(t.events((select reference from bookings where id = (select v from t.ids where k='tr1id')::uuid)) = 'request_received,staff_new_request', 'paying for a trip sends the request emails');
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
-set role authenticated;
-update bookings set documents_status = 'verified' where id = (select v from t.ids where k='tr1id')::uuid;
-select t.ok((select status::text from bookings where id = (select v from t.ids where k='tr1id')::uuid) = 'confirmed', 'verifying the ID of a paid trip confirms it');
--- staff decline the other trip with their own reason: refunded and cancelled
-select t.ok(booking_refund_quote((select v from t.ids where k='tr2id')::uuid) ->> 'amount' = '13000', 'a paid trip can be refunded');
-select t.ok(refund_booking((select v from t.ids where k='tr2id')::uuid, 'No van free that day', 'ref_tr2') -> 'booking' ->> 'status' = 'cancelled', 'declining a trip refunds and cancels it');
-reset role;
-select set_config('request.jwt.claim.sub', '', false);
-select t.ok((select cancellation_reason from bookings where id = (select v from t.ids where k='tr2id')::uuid) = 'No van free that day', 'the reason staff typed is kept');
--- deleting a trip keeps its bookings (with the trip's name)
-delete from trips where slug = 'private-van-with-driver';
-select t.ok((select trip_id is null and trip_name = 'Private van with driver' from bookings where id = (select v from t.ids where k='tr2id')::uuid), 'a deleted trip''s bookings keep its name');
 
 -- tasks completed_at
 insert into tasks (title, due_date) values ('Call Ana', current_date);

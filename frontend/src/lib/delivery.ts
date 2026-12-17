@@ -1,6 +1,6 @@
 /**
  * Delivery and collection fees: the company brings the car to the pick-up place and fetches it from the
- * return place, for a flat fee by area (Iloilo City, the airport). The areas and fees live in the
+ * return place, for a flat fee by area (Puerto Princesa City, the airport). The areas and fees live in the
  * database (backend/supabase/migrations/…_delivery_zones.sql), which works them out from the place's
  * pin on the map. A place typed without a pin, or outside every area, has no fee: staff arrange it.
  */
@@ -18,7 +18,7 @@ export const OUTSIDE_AREA = "outside";
 /** The area of a spot and its fees, as the booking form shows them. */
 export interface DeliveryQuote {
   area: DeliveryArea;
-  /** The area's name, e.g. "Iloilo City"; null outside every area. */
+  /** The area's name, e.g. "Puerto Princesa City"; null outside every area. */
   name: string | null;
   deliveryFee: number;
   collectionFee: number;

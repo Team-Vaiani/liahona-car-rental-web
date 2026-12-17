@@ -18,13 +18,11 @@ import {
   TableRow,
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
 } from "@/components/ui";
 import { content } from "@/content";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { SearchBox } from "@/features/shared/search-box";
-import { BOOKING_LISTS, type BookingListKind, type BookingListParams } from "@/lib/booking-search";
+import { type BookingListKind, type BookingListParams } from "@/lib/booking-search";
 import { BOOKING_STATUSES } from "@/lib/constants";
 import { formatCurrency } from "@/lib/currency";
 import { formatDate } from "@/lib/dates";
@@ -34,8 +32,7 @@ import { BookingStatusBadge, PaymentStatusBadge } from "./booking-status-badge";
 const t = content.admin.bookings;
 
 /**
- * Admin → Sales: every booking, in two lists (tabs kept in the URL): car rentals ("Bookings") and Tours &
- * Transfers ("Tours"). Each has the same search, filters, sorting and pages.
+ * Admin → Sales: every car booking, with search, filters, sorting and pages.
  */
 export function BookingList() {
   const list = useBookingList();
@@ -54,21 +51,10 @@ export function BookingList() {
       </div>
 
       <Tabs value={params.list} onValueChange={(value) => list.setList(value as BookingListKind)}>
-        <TabsList aria-label={t.listsLabel}>
-          {BOOKING_LISTS.map((kind) => (
-            <TabsTrigger key={kind} value={kind}>
-              {t.lists[kind]}
-              {result && result.toCheck[kind] > 0 && (
-                <>
-                  <Badge variant="warning" className="ml-2" aria-hidden="true">
-                    {result.toCheck[kind]}
-                  </Badge>
-                  <span className="sr-only">, {t.toCheckLabel(result.toCheck[kind])}</span>
-                </>
-              )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        {/*
+          Liahona takes tour requests through the contact form (the Tours page), not online, so only the car
+          bookings list is shown. The tours list (?list=tours) stays in the code for the bookings made before.
+        */}
         <TabsContent value={params.list} className="flex flex-col gap-6 pt-6">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <SearchBox

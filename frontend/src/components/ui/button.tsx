@@ -13,11 +13,11 @@ const variants: Record<ButtonVariant, string> = {
   primary:
     "border-primary bg-primary text-primary-foreground shadow-button hover:border-primary-hover hover:bg-primary-hover",
   /**
-   * The forward action on public pages (Search, Continue, Send, Book now). One per view. Brand blue, the
-   * same fill as primary: orange stays for prices and badges, so a blue button always means "act here".
+   * The forward action on public pages (Search, Continue, Send, Book Now). One per view. The gold of the logo's
+   * compass star, with navy text, so a gold button always means "act here".
    */
   accent:
-    "border-primary bg-primary text-primary-foreground shadow-button hover:border-primary-hover hover:bg-primary-hover",
+    "border-accent bg-accent text-accent-foreground shadow-button hover:border-accent-hover hover:bg-accent-hover",
   secondary: "border-secondary bg-secondary text-secondary-foreground hover:bg-secondary-hover",
   outline: "border-border-strong bg-transparent text-foreground hover:border-foreground hover:bg-surface-muted",
   ghost: "border-transparent bg-transparent text-foreground hover:bg-surface-muted",

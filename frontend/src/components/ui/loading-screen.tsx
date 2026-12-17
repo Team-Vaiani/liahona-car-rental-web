@@ -2,53 +2,23 @@ import { content } from "@/content";
 import { cn } from "@/lib/cn";
 
 /**
- * THE ANIMATION SLOT. Currently the company's animated logo, as a matched pair per theme: navy marks
- * for the light background (public/images/loading.gif / loading-static.png) and light marks for the
- * dark background (loading-dark.gif / loading-dark-static.png) — the same navy-on-navy mark would be
- * unreadable in dark mode. To replace it: swap all four files (each an 1:1 recolor of the other) and
- * nothing else needs to change. A plain <img>, not next/image, because next/image would rasterize the
- * GIF and stop it animating. It respects prefers-reduced-motion by showing the still frame instead of
- * the animated one (Tailwind's motion-safe: / motion-reduce: variants; both images are decorative,
- * alt=""). Each theme's pair sits in its own `dark:`-switched block, rather than stacking `dark:` and
- * `motion-safe:` on one element, so the two conditions never have to fight over which one wins.
+ * THE ANIMATION SLOT: the Liahona logo (stacked, as on the business's own artwork) with a gold line that runs
+ * underneath it like a road being drawn. Navy marks on the light page (public/images/brand/logo-stacked.png) and
+ * cream ones in dark mode (logo-stacked-dark.png). The line's movement is CSS (.splash-road in globals.css) and
+ * stops for prefers-reduced-motion. Both images are decorative (alt=""): the status's label names the screen.
  *
- * `big` sizes it up further for the full-screen refresh splash, where it's the only thing on screen.
+ * `big` sizes it up for the full-screen refresh splash, where it's the only thing on screen.
  */
 function LoadingAnimation({ big = false }: { big?: boolean }) {
-  const size = big ? "w-80 sm:w-[28rem] lg:w-[34rem]" : "w-72 sm:w-96";
+  const size = big ? "w-40 sm:w-48" : "w-32 sm:w-36";
   return (
-    <>
-      <span className="contents dark:hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element -- an animated GIF; next/image cannot animate GIFs */}
-        <img src="/images/loading.gif" alt="" width={1440} height={1440} className={cn("hidden motion-safe:block", size)} />
-        {/* eslint-disable-next-line @next/next/no-img-element -- the matching still frame; kept as a plain img for the same reason */}
-        <img
-          src="/images/loading-static.png"
-          alt=""
-          width={1440}
-          height={1440}
-          className={cn("motion-safe:hidden", size)}
-        />
-      </span>
-      <span className="hidden dark:contents">
-        {/* eslint-disable-next-line @next/next/no-img-element -- an animated GIF; next/image cannot animate GIFs */}
-        <img
-          src="/images/loading-dark.gif"
-          alt=""
-          width={600}
-          height={600}
-          className={cn("hidden motion-safe:block", size)}
-        />
-        {/* eslint-disable-next-line @next/next/no-img-element -- the matching still frame; kept as a plain img for the same reason */}
-        <img
-          src="/images/loading-dark-static.png"
-          alt=""
-          width={1440}
-          height={1440}
-          className={cn("motion-safe:hidden", size)}
-        />
-      </span>
-    </>
+    <div className={cn("flex flex-col items-center gap-6", size)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- shown before hydration, so a plain img with a fixed size */}
+      <img src="/images/brand/logo-stacked.png" alt="" width={816} height={1120} className="w-full dark:hidden" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- the dark mode twin of the image above */}
+      <img src="/images/brand/logo-stacked-dark.png" alt="" width={816} height={1120} className="hidden w-full dark:block" />
+      <span aria-hidden className="splash-road" />
+    </div>
   );
 }
 

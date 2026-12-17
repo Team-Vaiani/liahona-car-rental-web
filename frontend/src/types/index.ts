@@ -67,56 +67,8 @@ export interface VehicleTag {
   color: TagColor;
 }
 
-/** What a Tours & Transfers offer is; the van with driver ("hire") is listed with the tour packages (listOf in src/lib/trips.ts). */
+/** What a tour booking was for (bookings made through the old online tour booking; Liahona now takes tour requests by message). */
 export type TourKind = "transfers" | "tours" | "hire";
-
-/**
- * A transfer route or tour package, with everything its own page shows, made from a trip staff edit on Admin →
- * Website editor → Tours & transfers (src/lib/trips.ts). Only details the owner has given are shown, so a trip
- * without highlights shows none.
- */
-export interface Tour {
-  slug: string;
-  kind: TourKind;
-  name: string;
-  /** Fixed price in PHP for the whole van, not per person: per trip, or per day for the van with driver. */
-  price: number;
-  /** What the price is for, e.g. "per van" or "per day". */
-  unit: string;
-  /** Who it carries, e.g. "Van, up to 15 passengers", or the terms in a line (from the price list). */
-  capacity: string;
-  /** The rows under the price on its page, e.g. the group size, or the hours, fuel and coverage of a day's hire. */
-  facts: { label: string; value: string }[];
-  /** A short line under the name, e.g. "10–12 hours · Private transportation with ELA's Car Rental". */
-  tagline?: string;
-  /** A sentence or two under the name, in the owner's words. */
-  intro?: string;
-  /** Formatted text (HTML) from the Website editor, at the top of the write-up; cleaned before it is shown. */
-  description?: string;
-  /**
-   * Longer write-ups, in order: each a heading (left out for the opening one), its paragraphs, then any numbered
-   * points or bullet points, then any paragraphs that follow them.
-   */
-  sections?: {
-    title?: string;
-    body: string[];
-    list?: { title: string; body: string }[];
-    bullets?: string[];
-    after?: string[];
-  }[];
-  /** Reasons to book it, each a short heading and a sentence, in the owner's words. */
-  highlights: { title: string; body: string }[];
-  /** The stops in order, each with its time or time range where given. */
-  itinerary?: { time?: string; title: string; detail?: string }[];
-  /** What the price covers. */
-  inclusions?: string[];
-  /** A closing heading and paragraphs, in the owner's words, for the "Ask about this trip" banner at the foot of the page. */
-  closing?: { title: string; body?: string[] };
-  /** The first is the main photo. */
-  images: ImageAsset[];
-  /** The route map, shown whole at the end of the write-up section at this index rather than among the photos. */
-  map?: { image: ImageAsset; section: number };
-}
 
 /** An extra phone number or email for a customer or lead (the main ones are on the record itself). */
 export interface ContactDetail {

@@ -114,7 +114,7 @@ export function VehicleDetail({ slug, initialVehicle, description }: VehicleDeta
               {vehicle.category === "van" && (
                 <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
                   {t.vanTeaser.lead}
-                  <ArrowLink href="/special-offers" className="text-sm">
+                  <ArrowLink href="/tours" className="text-sm">
                     {t.vanTeaser.link}
                   </ArrowLink>
                 </p>

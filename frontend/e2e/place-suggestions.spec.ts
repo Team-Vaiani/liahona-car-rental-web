@@ -42,12 +42,12 @@ test("Escape closes the suggestions, and free text still works", async ({ page }
   const field = page.getByRole("combobox", { name: content.quickSearch.pickupLocation });
   test.skip((await field.count()) === 0, "Built without NEXT_PUBLIC_GEOAPIFY_API_KEY");
 
-  await field.fill("Iloilo");
+  await field.fill("Palawan");
   const list = page.getByRole("listbox", { name: content.places.listLabel });
   await expect(list.getByRole("option")).toHaveCount(1);
   await field.press("Escape");
   await expect(list).toBeHidden();
-  await expect(field).toHaveValue("Iloilo");
+  await expect(field).toHaveValue("Palawan");
 
   // A pasted Google Maps link is not looked up.
   await field.fill("https://maps.app.goo.gl/abc123");

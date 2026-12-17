@@ -4,7 +4,7 @@ import { content } from "@/content";
 /**
  * The picture shown when a link to the site is shared (Facebook, Messenger, WhatsApp, Viber, X): the square logo,
  * as supplied. /brand/logo-square serves the one set on Website editor → Branding (or the built-in
- * public/images/logo-square.png), so its size is not known here. A page that sets its own `openGraph` replaces the
+ * public/images/brand/logo-square.png), so its size is not known here. A page that sets its own `openGraph` replaces the
  * parent's whole, so each one lists it again.
  */
 export const shareImage = { url: "/brand/logo-square", alt: content.site.name };

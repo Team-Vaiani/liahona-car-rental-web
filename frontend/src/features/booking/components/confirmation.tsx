@@ -192,7 +192,7 @@ export function Confirmation({ reference }: { reference: string }) {
           <Link href="/">{t.toHome}</Link>
         </Button>
         <Button asChild variant="outline" size="lg">
-          <Link href={query.data.booking.trip ? "/special-offers" : "/vehicles"}>
+          <Link href={query.data.booking.trip ? "/tours" : "/vehicles"}>
             {query.data.booking.trip ? t.browseTrips : t.browse}
           </Link>
         </Button>

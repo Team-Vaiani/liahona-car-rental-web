@@ -18,7 +18,7 @@ import {
 import { content } from "@/content";
 import { VEHICLE_CATEGORIES, VEHICLE_STATUSES } from "@/lib/constants";
 import { compressPhoto, MAX_PHOTO_BYTES } from "@/lib/image";
-import { ratioOf, SLUG_PATTERN, slugify } from "@/lib/trips";
+import { ratioOf, SLUG_PATTERN, slugify } from "@/lib/slug";
 import { cleanVehicle, emptyVehicle, MAX_DAILY_RATE, MAX_SEATS, MIN_DAILY_RATE, needsSeats, vehicleInputOf, type VehicleInput, type VehiclePhoto } from "@/lib/vehicles";
 import type { Vehicle } from "@/types";
 import { VehicleTagChip } from "@/features/vehicles/components/vehicle-tags";
@@ -28,7 +28,7 @@ import { useVehicleMutations, useVehicleTags } from "../hooks/use-vehicle-editor
 import { RichTextEditor } from "./rich-text-editor";
 
 const t = content.admin.website.vehicles.form;
-const photoErrors = content.admin.website.trips.form.photoErrors;
+const photoErrors = t.photoErrors;
 /** The formats the photo picker offers (the site-images bucket takes these). */
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 

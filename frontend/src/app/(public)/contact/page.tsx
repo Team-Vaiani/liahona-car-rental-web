@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { pictureUrl } from "@/api/site-content";
 import { getSiteContent } from "@/api/site-content-cache";
-import { getTourBySlug } from "@/api/tours";
 import { getVehicleBySlug } from "@/api/vehicles";
 import { RichText } from "@/components/sections/rich-text";
 import { Card, Media, PageHeader, Section } from "@/components/ui";
@@ -18,17 +17,12 @@ export const metadata: Metadata = buildMetadata({ ...t.meta, path: "/contact" })
 export default async function ContactPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vehicle?: string; tour?: string; book?: string }>;
+  searchParams: Promise<{ vehicle?: string; tour?: string }>;
 }) {
-  // "/contact?vehicle=toyota-vios-2024" preselects that vehicle (used by "Ask about this vehicle"), and
-  // "/contact?tour=guimaras-tour" starts the message with that trip (used by "Ask about this trip"), and
-  // "/contact?tour=guimaras-tour&book=1" with a request to book it (used by the trip's "Book now").
-  const { vehicle: vehicleSlug, tour: tourSlug, book } = await searchParams;
-  const [vehicle, tour, site] = await Promise.all([
-    vehicleSlug ? getVehicleBySlug(vehicleSlug) : null,
-    tourSlug ? getTourBySlug(tourSlug) : null,
-    getSiteContent(),
-  ]);
+  // "/contact?vehicle=toyota-vios" preselects that vehicle (used by "Ask About This Vehicle"), and
+  // "/contact?tour=1" starts the message with a tour request (used by the Tours page's "Contact Us").
+  const { vehicle: vehicleSlug, tour } = await searchParams;
+  const [vehicle, site] = await Promise.all([vehicleSlug ? getVehicleBySlug(vehicleSlug) : null, getSiteContent()]);
   const phone = contactPhone(site);
 
   return (
@@ -90,7 +84,7 @@ export default async function ContactPage({
           <ContactForm
             defaultVehicleId={vehicle?.id}
             defaultMessage={
-              tour ? (book ? content.tourDetail.bookMessage(tour.name) : content.tourDetail.askMessage(tour.name)) : undefined
+              tour ? content.tours.contactMessage : undefined
             }
           />
         </Card>

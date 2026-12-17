@@ -39,7 +39,7 @@ const deliveryFeesSchema = z.object({ deliveryFee: fee, collectionFee: fee });
 
 type DeliveryFeesValues = z.infer<typeof deliveryFeesSchema>;
 
-/** Website editor → Delivery fees: the delivery and collection fees, by area (Iloilo City, the airport). */
+/** Website editor → Delivery fees: the delivery and collection fees, by area (Puerto Princesa City, the airport). */
 export function DeliveryFeesEditor() {
   const zones = useDeliveryZones();
   const [changing, setChanging] = useState<DeliveryZone | null>(null);

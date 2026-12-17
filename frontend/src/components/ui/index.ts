@@ -43,4 +43,4 @@ export * from "./theme-toggle";
 export * from "./time-select";
 export * from "./toast";
 export * from "./social-icon";
-export * from "./video-player";
+export * from "./compass-star";

@@ -106,17 +106,3 @@ test("staff add a vehicle with a photo, then delete it; a vehicle with bookings 
   await expect(page.getByText(t.inUse).first()).toBeVisible();
   await expect(list.getByRole("listitem")).toHaveCount(ROWS);
 });
-
-test("a trip's formatted description shows at the top of its write-up", async ({ page }) => {
-  await loginAs(page);
-  await visit(page, "/admin/website");
-  await page.getByRole("tab", { name: w.tripsTab }).click();
-  const panel = page.getByRole("tabpanel", { name: w.tripsTab });
-  await panel.getByRole("button", { name: w.trips.editLabel("City Tour"), exact: true }).click();
-  await typeInto(page, panel.getByRole("textbox", { name: w.trips.form.description }), "A full day around the city's heritage sites.");
-  await panel.getByRole("button", { name: w.save }).click();
-  await expect(page.getByText(w.trips.form.saved).first()).toBeVisible();
-
-  await openSaved(page, "/special-offers/city-tour");
-  await expect(page.getByText("A full day around the city's heritage sites.")).toBeVisible();
-});

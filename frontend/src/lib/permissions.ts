@@ -20,8 +20,6 @@ export const WEBSITE_PERMISSIONS = [
   "manage_renter_photos",
   "manage_vehicles",
   "manage_featured_vehicles",
-  "manage_trips",
-  "manage_vlogs",
   "manage_delivery_fees",
 ] as const satisfies readonly StaffPermission[];
 

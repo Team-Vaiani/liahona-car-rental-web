@@ -1,6 +1,6 @@
-# Car Rental Co. — website
+# Liahona Tours & Car Rental — website (frontend)
 
-A car rental website for **one company**, with a booking flow for visitors and a built-in admin area
+A car rental website for **Liahona Tours & Car Rental**, with a booking flow for visitors and a built-in admin area
 (a small CRM) for staff.
 
 - **Data lives in Supabase** (the database, sign-in and photo storage), set up in [`../backend`](../backend).
@@ -63,8 +63,8 @@ A staff member is a Supabase sign-in account with an active row in the `staff` t
 action, grouped by page (for example *See customers*, *Add and edit customers*, *Delete customers*; *See the
 bookings list*, *Review bookings*, *Manage bookings*, *Delete bookings*; one per Website Editor tab). The full
 list is `STAFF_PERMISSIONS` in `src/lib/constants.ts`. Everyone can open the Dashboard.
-Sales (`/admin/bookings`) lists car bookings and, under its Tours tab (`?list=tours`), the tours and
-transfers customers book on `/special-offers/<slug>/book`; a booking's own page needs *Review bookings*.
+Sales (`/admin/bookings`) lists car bookings; a booking's own page needs *Review bookings*. Tours are not booked
+online: the Tours page (`/tours`) sends visitors to the contact form, so tour requests arrive as leads.
 
 - Every staff member can change their own password under **Change password** in the sidebar
   (`/admin/account`), with a 6-digit code emailed to them, and has **Forgot your password?** on the login page.
@@ -92,7 +92,7 @@ The payment "demo controls" only show while `NEXT_PUBLIC_SHOW_MOCK_CONTROLS` is 
 
 ## 2. What is in it
 
-**Public site:** home page with quick search, vehicle catalog and detail pages, a Tours & Transfers page (at /special-offers),
+**Public site:** home page with quick search, vehicle catalog and detail pages, a Tours page (at /tours: one invitation and a Contact Us button that starts a tour request on the contact form),
 about page, contact form, and a six-step booking flow (dates and place, vehicle, driver details, check,
 payment, confirmation) with a **mock payment** that can succeed or be declined. The last step pays and
 confirms the booking in one action. Booking is open — every vehicle can be booked for any dates.
@@ -213,13 +213,6 @@ website without a developer, in five tabs, each saved on its own:
 - **Privacy Policy** and **Rental terms:** the whole text. Until saved, the pages keep the built-in placeholder and
   say so.
 - **Renter photos:** the home page's renters and guests carousel; each photo is added, shown or hidden on its own.
-- **Tours & transfers:** the trips on the Tours & Transfers page (`/special-offers`) and their own pages. Staff add a
-  trip, show or hide it, move it up or down its list, delete it, or open it to change its name, kind, web address,
-  price and price card rows, photos (in order; the first is the card photo behind its name on the lists), tagline and
-  introduction, write-up sections, route map (shown at the end of a section), reasons to book, itinerary, inclusions
-  and closing banner. Saved in the `trips` table (`…_trips.sql`, shapes in `src/lib/trips.ts`); uploaded photos go to
-  the `site-images` bucket under `trips/`. Until the database has the table (or without Supabase) the website shows
-  the built-in trips in `src/content/tours.ts`, which the table also starts with.
 
 How it works:
 
@@ -398,7 +391,7 @@ The maps are drawn with [Leaflet](https://leafletjs.com) from [OpenStreetMap](ht
 tiles, and [Geoapify](https://www.geoapify.com) (a search service built on OpenStreetMap) suggests places
 and finds the address of a tapped spot. The code is in `src/lib/maps.ts` (everything that talks to these
 services), `src/features/shared/place-input.tsx` (the field) and `src/features/shared/location-map.tsx` (the
-map). The map opens on Iloilo City (`DEFAULT_MAP_CENTER`). "Open in Google Maps" links stay: they are plain
+map). The map opens on Puerto Princesa (`DEFAULT_MAP_CENTER`). "Open in Google Maps" links stay: they are plain
 links, free and with no key.
 
 To switch it on:
@@ -461,8 +454,8 @@ Decisions made where the brief did not say. Each is easy to change; please check
   With a Geoapify key, the field has a map and suggests places as they type (section 8), but a suggestion is only a
   help: whatever is in the field is saved as text. Nothing checks that the text is a real place or a valid link.
 - **Delivery and collection fees by area.** The company brings the car to the pick-up place (delivery)
-  and fetches it from the return place (collection), each for a flat fee by area: **Iloilo City ₱300**,
-  **Iloilo International Airport ₱600** (the airport grounds plus 1 km). Staff change the fees in
+  and fetches it from the return place (collection), each for a flat fee by area: **Puerto Princesa City ₱300**,
+  **Puerto Princesa International Airport ₱600** (the airport grounds plus 1.5 km). Staff change the fees in
   Website editor → Delivery fees. The fee comes from the place's **pin on the map** (a suggestion picked, a tap on the map,
   or a pin in the home search link): the database checks which area the pin is in with PostGIS
   (`delivery_zones`, `…_delivery_zones.sql`), adds the fees to the locked price, and keeps the area on the
@@ -517,7 +510,7 @@ Decisions made where the brief did not say. Each is easy to change; please check
 **To do next (asked for, not built yet):**
 
 - **Let the Owner change the site address used in emails** (e.g. from the `vercel.app` address to
-  `elascarrental.com`) from the admin, instead of Supabase's URL settings and `NEXT_PUBLIC_SITE_URL`
+  `yourdomain.ph`) from the admin, instead of Supabase's URL settings and `NEXT_PUBLIC_SITE_URL`
   (see [`../EMAILS.md`](../EMAILS.md), "Not built yet").
 
 **For going live:**

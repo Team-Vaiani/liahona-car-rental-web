@@ -51,13 +51,13 @@ test("the phone number and the tagline change on every page, and the Contact pag
   await typeInto(page, tagline, "Cars, vans and motorcycles in ");
   // Bold, from the toolbar.
   await panel.getByRole("button", { name: w.editor.bold }).first().click();
-  await page.keyboard.type("Iloilo");
+  await page.keyboard.type("Palawan");
   await expect(panel.getByText(w.unsaved)).toBeVisible();
   await save(panel, page);
 
   await openSaved(page, "/about");
   await expect(footer(page).getByRole("link", { name: "0917 555 0101" })).toHaveAttribute("href", "tel:09175550101");
-  await expect(footer(page).locator("strong", { hasText: "Iloilo" })).toBeVisible();
+  await expect(footer(page).locator("strong", { hasText: "Palawan" })).toBeVisible();
   await openSaved(page, "/contact");
   await expect(page.getByRole("main").getByRole("link", { name: "0917 555 0101" })).toBeVisible();
 
@@ -76,7 +76,7 @@ test("the phone number and the tagline change on every page, and the Contact pag
 test("the About page: the story, the team (with a photo) and the values", async ({ page }) => {
   const panel = await openEditor(page, "about");
   await panel.getByLabel(w.about.leadLabel).fill("Two people, one Car key, and a business.");
-  await typeInto(page, panel.getByRole("textbox", { name: w.about.storyLabel }), "We started in Iloilo in 2026.");
+  await typeInto(page, panel.getByRole("textbox", { name: w.about.storyLabel }), "We started in Palawan in 2026.");
 
   await panel.getByRole("button", { name: w.about.addMember }).click();
   const member = panel.getByRole("listitem").filter({ has: page.getByRole("heading", { name: w.about.member(4) }) });
@@ -93,7 +93,7 @@ test("the About page: the story, the team (with a photo) and the values", async 
 
   await openSaved(page, "/about");
   await expect(page.getByRole("heading", { level: 2, name: /Two people, one Car key/ })).toBeVisible();
-  await expect(page.getByText("We started in Iloilo in 2026.")).toBeVisible();
+  await expect(page.getByText("We started in Palawan in 2026.")).toBeVisible();
   const team = page.getByRole("region", { name: content.about.team.title });
   await expect(team.getByRole("listitem")).toHaveCount(4);
   await expect(team.getByRole("listitem").nth(2)).toContainText("Ana Reyes");
@@ -108,7 +108,7 @@ test("the Contact page: hours, address, and a photo or a map beside them", async
   await fakeMaps(page);
   const panel = await openEditor(page, "contact");
   await typeInto(page, panel.getByRole("textbox", { name: w.contact.hoursLabel }), "Monday to Sunday, 6 AM to 10 PM");
-  await typeInto(page, panel.getByRole("textbox", { name: w.contact.addressLabel }), "12 Fake Street, Jaro, Iloilo City");
+  await typeInto(page, panel.getByRole("textbox", { name: w.contact.addressLabel }), "12 Fake Street, Jaro, Puerto Princesa City");
 
   await panel.getByLabel(w.contact.media.photo).check();
   await panel.getByLabel(w.contact.photoLabel, { exact: true }).setInputFiles({ name: "office.png", mimeType: "image/png", buffer: SAMPLE_PHOTO_BUFFER });
@@ -117,7 +117,7 @@ test("the Contact page: hours, address, and a photo or a map beside them", async
 
   await openSaved(page, "/contact");
   await expect(page.getByText("Monday to Sunday, 6 AM to 10 PM")).toBeVisible();
-  await expect(page.getByText("12 Fake Street, Jaro, Iloilo City")).toBeVisible();
+  await expect(page.getByText("12 Fake Street, Jaro, Puerto Princesa City")).toBeVisible();
   await expect(page.getByRole("img", { name: "Our office in Jaro, with two Cars in front" })).toBeVisible();
 
   // A map instead: search for the place, or tap the map.
@@ -149,13 +149,13 @@ test("the legal pages: the company's own text replaces the placeholder", async (
   await panel.getByRole("button", { name: w.editor.heading, exact: true }).click();
   await page.keyboard.type("Who we are");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("Ela's Car Rental, Iloilo City.");
+  await page.keyboard.type("Ela's Car Rental, Puerto Princesa City.");
   await save(panel, page);
 
   await openSaved(page, "/privacy");
   await expect(page.getByText(content.legal.notice)).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 2, name: "Who we are" })).toBeVisible();
-  await expect(page.getByText("Ela's Car Rental, Iloilo City.")).toBeVisible();
+  await expect(page.getByText("Ela's Car Rental, Puerto Princesa City.")).toBeVisible();
   await expectNoA11yViolations(page);
 });
 

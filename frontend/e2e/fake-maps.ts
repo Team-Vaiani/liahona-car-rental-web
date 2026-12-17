@@ -16,10 +16,10 @@ export const AIRPORT = {
 export const PLACES = [
   AIRPORT,
   { id: "place-terminal", main: "Mactan Terminal 2", secondary: "Lapu-Lapu City, Cebu, Philippines", position: { lat: 10.31, lng: 123.98 } },
-  { id: "place-iloilo", main: "Iloilo International Airport", secondary: "Cabatuan, Iloilo, Philippines", position: { lat: 10.8331, lng: 122.4934 } },
+  { id: "place-palawan", main: "Puerto Princesa International Airport", secondary: "Puerto Princesa, Palawan, Philippines", position: { lat: 9.7421, lng: 118.7587 } },
 ];
 /** What the pretend address lookup answers for any spot. */
-export const STREET_ADDRESS = "12 Fake Street, Iloilo City, Iloilo, Philippines";
+export const STREET_ADDRESS = "12 Fake Street, Puerto Princesa City, Palawan, Philippines";
 export const fullText = (place: (typeof PLACES)[number]) => `${place.main}, ${place.secondary}`;
 
 export type LatLng = { lat: number; lng: number };

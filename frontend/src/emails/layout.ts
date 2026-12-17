@@ -17,20 +17,21 @@ export interface RenderedEmail {
   text: string;
 }
 
+// Liahona's palette (src/styles/tokens.css), fixed light: navy, gold and cream from the logo.
 const COLORS = {
-  page: "#f3f4f6",
+  page: "#f2efe8",
   card: "#ffffff",
-  header: "#0b1120",
-  heading: "#0b1120",
-  body: "#1f2937",
-  muted: "#6b7280",
-  border: "#e5e7eb",
-  panel: "#f3f4f6",
-  button: "#006efd", /* the site's brand blue; white on it is 4.5:1 */
-  buttonText: "#ffffff",
-  price: "#c2410c",
-  notice: "#fef3c7",
-  noticeText: "#78350f",
+  header: "#2a2f3a",
+  heading: "#2a2f3a",
+  body: "#3a3f4a",
+  muted: "#6b6f7a",
+  border: "#e2ddd1",
+  panel: "#f8f6f1",
+  button: "#2a2f3a", /* the logo's navy; cream on it is 11.7:1 */
+  buttonText: "#f2efe8",
+  price: "#7a4f1a",
+  notice: "#f6ead8",
+  noticeText: "#5c3a12",
 } as const;
 
 const FONT = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";

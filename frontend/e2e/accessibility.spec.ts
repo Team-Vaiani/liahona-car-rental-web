@@ -41,7 +41,7 @@ const PUBLIC_PAGES: PageCase[] = [
     ready: (p) => p.getByRole("region", { name: content.vehicles.trip.title }),
   },
   { name: "Vehicle details", path: "/vehicles/toyota-vios", ready: (p) => h1(p, "Toyota Vios") },
-  { name: "Special offers", path: "/special-offers", ready: (p) => h1(p, content.specialOffers.title) },
+  { name: "Tours", path: "/tours", ready: (p) => h1(p, content.tours.title) },
   { name: "About", path: "/about", ready: (p) => h1(p, content.about.title) },
   { name: "Contact", path: "/contact", ready: (p) => h1(p, content.contact.title) },
   { name: "Booking step 1: dates", path: "/book/dates", ready: (p) => h1(p, content.booking.dates.title) },
@@ -273,7 +273,7 @@ test.describe("management pages (signed in)", () => {
     const d = content.admin.website.delivery;
     await visit(page, "/admin/website");
     await page.getByRole("tab", { name: content.admin.website.deliveryTab }).click();
-    await page.getByRole("row", { name: /Iloilo City/ }).getByRole("button", { name: `${d.change} Iloilo City` }).click();
+    await page.getByRole("row", { name: /Puerto Princesa City/ }).getByRole("button", { name: `${d.change} Puerto Princesa City` }).click();
     await page.getByRole("dialog").getByLabel(d.deliveryLabel).fill("abc");
     await page.getByRole("dialog").getByRole("button", { name: content.admin.common.save }).click();
     await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
@@ -333,7 +333,7 @@ test.describe("dark mode", () => {
     { name: "Home", path: "/", ready: (p) => h1(p, content.home.hero.title) },
     { name: "Vehicle catalog", path: "/vehicles", ready: (p) => p.getByRole("article").first() },
     { name: "Vehicle details", path: "/vehicles/toyota-vios", ready: (p) => h1(p, "Toyota Vios") },
-    { name: "Special offers", path: "/special-offers", ready: (p) => h1(p, content.specialOffers.title) },
+    { name: "Tours", path: "/tours", ready: (p) => h1(p, content.tours.title) },
     { name: "Contact", path: "/contact", ready: (p) => h1(p, content.contact.title) },
     { name: "Booking step 1", path: "/book/dates", ready: (p) => h1(p, content.booking.dates.title) },
     { name: "Admin login", path: "/admin/login", ready: (p) => h1(p, content.admin.login.title) },

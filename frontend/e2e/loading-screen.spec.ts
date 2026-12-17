@@ -7,15 +7,9 @@ import { expectNoA11yViolations, visit } from "./helpers";
 const LOADING_SELECTOR = `[role="status"][aria-label="${content.loadingScreen.label}"]:not([data-splash])`;
 const loading = (page: Page) => page.locator(LOADING_SELECTOR);
 const splash = (page: Page) => page.locator("[data-splash]");
-/** The animated logo. Only visible when the visitor has not asked for reduced motion. Matches
- *  whichever theme's pair is showing (light or dark is the site's default), since these tests
- *  aren't about theming. */
+/** The logo. Matches whichever theme's file is showing, since these tests aren't about theming. */
 const animation = (scope: ReturnType<typeof loading>) =>
-  scope.locator('img[src="/images/loading.gif"]:visible, img[src="/images/loading-dark.gif"]:visible');
-/** The still frame shown instead when the visitor has asked for reduced motion. */
-const stillFrame = (scope: ReturnType<typeof loading>) =>
-  scope.locator('img[src="/images/loading-static.png"]:visible, img[src="/images/loading-dark-static.png"]:visible');
-
+  scope.locator('img[src="/images/brand/logo-stacked.png"]:visible, img[src="/images/brand/logo-stacked-dark.png"]:visible');
 /**
  * The loading screen used inside the page (while moving between pages) is shown on the developer-only
  * styleguide page too. It is checked there because a real page move is over too fast to look at reliably.
@@ -30,13 +24,13 @@ test("the loading screen renders the animation and the credit, as a status with 
   await expect(screen).toHaveAttribute("role", "status");
 });
 
-test("a visitor who asks for reduced motion sees the still frame instead of the animation", async ({ page }) => {
+test("a visitor who asks for reduced motion still sees the logo", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await visit(page, "/styleguide");
   await expect(splash(page)).toHaveCount(0, { timeout: 15_000 });
   const screen = loading(page);
-  await expect(stillFrame(screen)).toBeVisible();
-  await expect(animation(screen)).toBeHidden();
+  // The logo stays; only the road line under it stops moving (CSS).
+  await expect(animation(screen)).toBeVisible();
 });
 
 for (const theme of ["light", "dark"] as const) {

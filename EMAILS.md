@@ -93,7 +93,7 @@ phone too).
    (the registrar, Cloudflare, or Vercel), then **Verify**. Minutes to a few hours.
 3. Add a **DMARC** record on the main domain if there is none: TXT `_dmarc` =
    `v=DMARC1; p=none; rua=mailto:dmarc@yourdomain.ph` (tighten later).
-4. Decide the addresses: From `Ela's Car Rental <bookings@mail.yourdomain.ph>`, and a real mailbox someone
+4. Decide the addresses: From `Liahona Tours & Car Rental <bookings@mail.yourdomain.ph>`, and a real mailbox someone
    reads for replies and team notifications, e.g. `bookings@yourdomain.ph`.
 
 ### 2. Vercel: the settings
@@ -106,7 +106,7 @@ Variables**:
 | --- | --- | --- | --- |
 | `EMAIL_TRANSPORT` | `resend` | (leave empty) | Where emails go. Empty = only logged, so previews email nobody. |
 | `RESEND_API_KEY` | `re_…` | | **Secret.** |
-| `EMAIL_FROM` | `Ela's Car Rental <bookings@mail.yourdomain.ph>` | | The sender, on the verified domain. |
+| `EMAIL_FROM` | `Liahona Tours & Car Rental <bookings@mail.yourdomain.ph>` | | The sender, on the verified domain. |
 | `EMAIL_REPLY_TO` | `bookings@yourdomain.ph` | | Where customers' replies go. |
 | `EMAIL_STAFF_INBOX` | `bookings@yourdomain.ph` | | Where your team's notifications go. |
 | `EMAIL_SEND_SECRET` | a long random string | | **Secret.** The database proves it is calling (step 3). |
@@ -230,5 +230,5 @@ The local stack sends its own account emails to Mailpit unless you turn on the h
 - **Bounces.** A Resend webhook could mark addresses that bounce or complain, and stop emailing them.
 - **The site address in emails, from the admin.** Today the links in the account emails follow Supabase's
   Site URL and Redirect URLs, and the booking emails `NEXT_PUBLIC_SITE_URL` (both set by a developer).
-  The Owner could set the address (e.g. moving from the `vercel.app` address to `elascarrental.com`) in a
+  The Owner could set the address (e.g. moving from the `vercel.app` address to `yourdomain.ph`) in a
   settings page instead.

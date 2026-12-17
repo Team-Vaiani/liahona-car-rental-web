@@ -7,16 +7,16 @@ import { dateFromToday, expectNoA11yViolations, loginAs, uploadDocuments, visit 
 
 /**
  * Delivery (to the pick-up place) and collection (from the return place) fees, from the places' pins:
- * Iloilo City ₱300 each, the airport ₱600 each. The map services are replaced by stand-ins
+ * Puerto Princesa City ₱300 each, the airport ₱600 each. The map services are replaced by stand-ins
  * (./fake-maps.ts); the areas are the real ones in the database. Runs only when the site was built with
  * NEXT_PUBLIC_GEOAPIFY_API_KEY (any value).
  */
 
 const b = content.booking;
 const d = content.delivery;
-const CITY = { lat: 10.7202, lng: 122.5621 };
-const AIRPORT = { lat: 10.8354, lng: 122.4945 };
-const OTON = { lat: 10.695, lng: 122.47 };
+const CITY = { lat: 9.7445, lng: 118.73 };
+const AIRPORT = { lat: 9.7421, lng: 118.7587 };
+const OUTSIDE = { lat: 9.95, lng: 118.78 };
 
 test.beforeEach(async ({ page }) => {
   await fakeMaps(page);
@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 /** Step 1 with a sedan for 2 days (₱3,600), pick-up pinned in the city from the link. */
 async function openDates(page: Page) {
   const query = new URLSearchParams({
-    pickupLocation: "SM City Iloilo",
+    pickupLocation: "Robinsons Place Palawan",
     pickupPoint: `${CITY.lat},${CITY.lng}`,
     pickupDate: dateFromToday(10),
     pickupTime: "10:00",
@@ -42,20 +42,20 @@ test("pins in the city and at the airport add the delivery and collection fees t
   test.skip(!(await openDates(page)), "Built without NEXT_PUBLIC_GEOAPIFY_API_KEY");
 
   // Returned to the same place in the city: both fees there.
-  await expect(page.getByText(d.bothNote("Iloilo City", formatCurrency(300), formatCurrency(300)))).toBeVisible();
+  await expect(page.getByText(d.bothNote("Puerto Princesa City", formatCurrency(300), formatCurrency(300)))).toBeVisible();
 
   // Returned at the airport instead.
   await page.getByLabel(b.dates.differentReturn).check();
   await tap(page, content.places.returnMap, AIRPORT);
   await expect(page.getByRole("combobox", { name: b.dates.returnLocation })).not.toHaveValue("");
-  await expect(page.getByText(d.collectionNote("Iloilo International Airport", formatCurrency(600)))).toBeVisible();
-  await expect(page.getByText(d.deliveryNote("Iloilo City", formatCurrency(300)))).toBeVisible();
+  await expect(page.getByText(d.collectionNote("Puerto Princesa International Airport", formatCurrency(600)))).toBeVisible();
+  await expect(page.getByText(d.deliveryNote("Puerto Princesa City", formatCurrency(300)))).toBeVisible();
 
   await page.getByRole("button", { name: b.common.continue }).click();
   await expect(page).toHaveURL(/\/book\/vehicle/);
   const summary = page.getByRole("region", { name: b.summary.title });
-  await expect(summary).toContainText(d.summaryDelivery("Iloilo City"));
-  await expect(summary).toContainText(d.summaryCollection("Iloilo International Airport"));
+  await expect(summary).toContainText(d.summaryDelivery("Puerto Princesa City"));
+  await expect(summary).toContainText(d.summaryCollection("Puerto Princesa International Airport"));
   // 1,800 × 2 days + 300 + 600.
   await expect(summary).toContainText(formatCurrency(4500));
 
@@ -71,12 +71,12 @@ test("pins in the city and at the airport add the delivery and collection fees t
   await expect(page.getByRole("heading", { level: 1, name: b.payment.title })).toBeVisible();
 
   const [row] = await runSql<{ pickup_area: string; return_area: string; delivery_fee: number; collection_fee: number; total: number }>(
-    "select pickup_area, return_area, delivery_fee, collection_fee, total from public.bookings where pickup_location = 'SM City Iloilo'",
+    "select pickup_area, return_area, delivery_fee, collection_fee, total from public.bookings where pickup_location = 'Robinsons Place Palawan'",
   );
   expect(row).toEqual({ pickup_area: "city", return_area: "airport", delivery_fee: 300, collection_fee: 600, total: 4500 });
 
   // Staff see both pins above the addresses, and can open them in Google Maps.
-  const [{ id }] = await runSql<{ id: string }>("select id from public.bookings where pickup_location = 'SM City Iloilo'");
+  const [{ id }] = await runSql<{ id: string }>("select id from public.bookings where pickup_location = 'Robinsons Place Palawan'");
   await loginAs(page);
   await visit(page, `/admin/bookings/${id}`);
   const staffSummary = page.getByRole("region", { name: b.summary.title });
@@ -93,7 +93,7 @@ test("pins in the city and at the airport add the delivery and collection fees t
 test("a place outside the areas, or typed without a pin, has no fee and says our team arranges it", async ({ page }) => {
   test.skip(!(await openDates(page)), "Built without NEXT_PUBLIC_GEOAPIFY_API_KEY");
 
-  await tap(page, content.places.pickupMap, OTON);
+  await tap(page, content.places.pickupMap, OUTSIDE);
   await expect(page.getByText(d.outsideBoth)).toBeVisible();
 
   await page.getByRole("combobox", { name: b.dates.pickupLocation }).fill("My cousin's house");
@@ -103,7 +103,7 @@ test("a place outside the areas, or typed without a pin, has no fee and says our
   const summary = page.getByRole("region", { name: b.summary.title });
   await expect(summary).toContainText(d.summaryArranged);
   await expect(summary).toContainText(formatCurrency(3600));
-  await expect(summary).not.toContainText(d.summaryDelivery("Iloilo City"));
+  await expect(summary).not.toContainText(d.summaryDelivery("Puerto Princesa City"));
 });
 
 test("staff change an area's fees in the Website editor, and the booking form uses them", async ({ page }) => {
@@ -112,14 +112,14 @@ test("staff change an area's fees in the Website editor, and the booking form us
   await visit(page, "/admin/website");
   await page.getByRole("tab", { name: content.admin.website.deliveryTab }).click();
   const table = page.getByRole("region", { name: t.title });
-  await expect(table.getByRole("row", { name: /Iloilo City/ })).toContainText(formatCurrency(300));
+  await expect(table.getByRole("row", { name: /Puerto Princesa City/ })).toContainText(formatCurrency(300));
 
-  await table.getByRole("button", { name: `${t.change} Iloilo City` }).click();
-  const dialog = page.getByRole("dialog", { name: t.modalTitle("Iloilo City") });
+  await table.getByRole("button", { name: `${t.change} Puerto Princesa City` }).click();
+  const dialog = page.getByRole("dialog", { name: t.modalTitle("Puerto Princesa City") });
   await dialog.getByLabel(t.deliveryLabel).fill("350");
   await dialog.getByRole("button", { name: content.admin.common.save }).click();
-  await expect(table.getByRole("row", { name: /Iloilo City/ })).toContainText(formatCurrency(350));
+  await expect(table.getByRole("row", { name: /Puerto Princesa City/ })).toContainText(formatCurrency(350));
 
   test.skip(!(await openDates(page)), "Built without NEXT_PUBLIC_GEOAPIFY_API_KEY");
-  await expect(page.getByText(d.bothNote("Iloilo City", formatCurrency(350), formatCurrency(300)))).toBeVisible();
+  await expect(page.getByText(d.bothNote("Puerto Princesa City", formatCurrency(350), formatCurrency(300)))).toBeVisible();
 });

@@ -13,8 +13,8 @@ import type { GeoPoint } from "./delivery";
 
 export const MAPS_API_KEY = process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY ?? "";
 
-/** Where the map opens before a place is chosen: Iloilo City, where the company is. */
-export const DEFAULT_MAP_CENTER: GeoPoint = { lat: 10.7202, lng: 122.5621 };
+/** Where the map opens before a place is chosen: Puerto Princesa, where the company is. */
+export const DEFAULT_MAP_CENTER: GeoPoint = { lat: 9.7392, lng: 118.7353 };
 const DEFAULT_ZOOM = 12;
 /** How close the map zooms in on a chosen place. */
 const PLACE_ZOOM = 16;
@@ -37,11 +37,11 @@ const GEOAPIFY = "https://api.geoapify.com/v1/geocode";
 
 export interface PlaceSuggestion {
   id: string;
-  /** The full text put in the field, e.g. "Iloilo International Airport, Cabatuan, Iloilo, Philippines". */
+  /** The full text put in the field, e.g. "Puerto Princesa International Airport, Puerto Princesa, Palawan, Philippines". */
   text: string;
-  /** The place's name, e.g. "Iloilo International Airport". */
+  /** The place's name, e.g. "Puerto Princesa International Airport". */
   main: string;
-  /** Where it is, e.g. "Cabatuan, Iloilo, Philippines". */
+  /** Where it is, e.g. "Puerto Princesa, Palawan, Philippines". */
   secondary: string;
   /** Where to put the pin. */
   position: GeoPoint;
@@ -66,7 +66,7 @@ async function geoapify(path: string, params: Record<string, string>, signal?: A
   return results ?? [];
 }
 
-/** Places in the Philippines matching what was typed, best match first (those near Iloilo City first). */
+/** Places in the Philippines matching what was typed, best match first (those near Puerto Princesa first). */
 export async function fetchPlaceSuggestions(input: string, signal?: AbortSignal): Promise<PlaceSuggestion[]> {
   const results = await geoapify(
     "autocomplete",

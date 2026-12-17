@@ -316,67 +316,6 @@ body:has(.hero-backdrop-as-is) header[data-scrolled="false"] {
   color: var(--hero-photo-text);
   text-shadow: var(--hero-photo-text-shadow);
 }
-/*
- * Tours & Transfers: the file is cropped to the beach, palms and boats, and starts at the top of the page (no
- * raised frame), so the beach sits behind the title rather than behind the price panels.
- */
-.hero-backdrop-tours .hero-backdrop-frame {
-  top: 0;
-}
-.hero-backdrop-tours img {
-  object-position: 60% 50%;
-  /* This beach is already sunny and saturated: the shared grade only, not the home photo's fog-cutting. */
-  filter: var(--photo-grade);
-}
-/* Its own mist: the beach stays clear at the top, and quietens behind the column headings lower down. */
-.hero-backdrop-tours::after {
-  background:
-    linear-gradient(
-      to bottom,
-      color-mix(in oklch, var(--color-background) 55%, transparent) 0%,
-      color-mix(in oklch, var(--color-background) 35%, transparent) 40%,
-      color-mix(in oklch, var(--color-background) 70%, transparent) 70%,
-      var(--color-background) 100%
-    ),
-    linear-gradient(
-      to right,
-      color-mix(in oklch, var(--color-background) 55%, transparent) 0%,
-      transparent 50%
-    );
-}
-[data-theme="dark"] .hero-backdrop-tours img {
-  opacity: 0.8;
-}
-/*
- * A Tours & Transfers tile's photo on the light page. Fading it out to white under the name (left) and price
- * (right) left the strip foggy at both sides, so the photo stays strong edge to edge (full opacity, since an
- * opacity under 1 over white only lifts it into a milky haze), easing just a little where the text sits, and
- * the text carries a soft halo of the tile's surface colour to stay readable over it.
- */
-.tour-row-photo {
-  filter: saturate(1.2) contrast(1.1) sepia(0.05);
-  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.45) 0%, rgb(0 0 0 / 0.7) 30%, #000 52%, #000 68%, rgb(0 0 0 / 0.35) 100%);
-}
-/* The home carousel tile has no price on the right, so its photo only eases at the left. */
-.tour-row-photo-narrow {
-  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.4) 0%, rgb(0 0 0 / 0.6) 35%, #000 65%);
-}
-.tour-row-photo ~ * {
-  text-shadow:
-    0 0 0.25em var(--color-surface),
-    0 0 0.6em var(--color-surface),
-    0 0 1.2em var(--color-surface);
-}
-[data-theme="dark"] .tour-row-photo {
-  filter: none;
-}
-[data-theme="dark"] .tour-row-photo ~ * {
-  text-shadow: none;
-}
-[data-theme="dark"] .tour-row-photo {
-  opacity: 0.6;
-  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.3) 0%, rgb(0 0 0 / 0.5) 35%, #000 60%, rgb(0 0 0 / 0.12) 84%);
-}
 [data-theme="dark"] .hero-backdrop::after {
   background:
     linear-gradient(to bottom, color-mix(in oklch, var(--color-background) 45%, transparent), transparent 25%),
@@ -562,4 +501,88 @@ body:has(.hero-backdrop-as-is) header[data-scrolled="false"] {
 }
 .map-pin circle {
   fill: var(--primary-foreground);
+}
+
+/* ---------- Liahona brand ---------- */
+
+/* Eyebrows: a small label in capitals over a heading, spaced like the logo's "TOURS & CAR RENTAL". */
+@utility eyebrow {
+  font-family: var(--font-heading);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--tracking-brand);
+  text-transform: uppercase;
+}
+
+/*
+ * The home hero: a navy field, like the logo's L, with a faint survey grid and a warm glow where the compass
+ * star sits. All decoration; the content sits above it.
+ */
+.hero-brand {
+  background-color: var(--hero-bg);
+  background-image:
+    radial-gradient(60rem 36rem at 85% 10%, var(--hero-glow), transparent 60%),
+    radial-gradient(40rem 30rem at 0% 100%, var(--hero-bg-deep), transparent 70%),
+    linear-gradient(var(--hero-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--hero-line) 1px, transparent 1px);
+  background-size: auto, auto, 4rem 4rem, 4rem 4rem;
+  background-position: 0 0, 0 0, -1px -1px, -1px -1px;
+}
+/* The grid fades out towards the foot, so the booking bar sits on calm navy. */
+.hero-brand::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to bottom, transparent 40%, var(--hero-bg) 92%);
+  pointer-events: none;
+}
+/* The compass star turns very slowly, the one movement on the hero. */
+@keyframes compass-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .compass-turn {
+    animation: compass-turn 240s linear infinite;
+  }
+}
+
+/* The loading screen's road: a gold line that runs under the logo, back and forth. */
+.splash-road {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background-color: var(--border);
+}
+.splash-road::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background-color: var(--accent);
+}
+@keyframes splash-road {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 250% 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .splash-road::after {
+    animation: splash-road 1.1s var(--ease-in-out-strong) infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-road::after {
+    width: 100%;
+  }
 }

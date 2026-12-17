@@ -21,78 +21,41 @@
  *    data-surface="card" attribute from an earlier design; it has no CSS attached to it now and
  *    can be ignored.
  *
- * CONTRAST NOTES (measured, WCAG AA = 4.5:1 text, 3:1 borders/rings)
- *  - Light theme: brand blue #006efd is 4.3:1 as text, so --link is a darker shade (#0057c4).
- *    Brand orange #fd802b takes navy text (6.3:1); white on it is 2.5:1, so it is never used.
- *  - The five light surfaces (bg-muted through field) are built in OKLCH at distinct, equal-
- *    feeling lightness steps (L = .955/.975/.985/.992/1.0), fixing --card previously being an
- *    exact duplicate of --bg-surface (#fafcfe) with zero visual separation. Dark text on near-
- *    white keeps a huge margin regardless (13.9-15.9:1 for --text-primary, 6.2-7.0:1 for
- *    --text-secondary, across every surface), so this was a layering fix, not a contrast fix.
- *  - --info (#1c5c66, a teal-leaning blue) was retuned away from #0369a1, which sat too close in
- *    hue to --primary and read as "the same blue" rather than a distinct status color; 6.7-7.6:1
- *    as text and 7.58:1 with white on it as a fill.
- *  - --warning (#944813, hue shifted warmer toward amber than the previous olive-leaning
- *    #a16207) clears 5.8-6.6:1 as text across every surface and 6.57:1 with white on it as a
- *    fill. A brighter "vivid gold" was tried first but fails badly as text on light backgrounds
- *    (2.1-2.4:1) and fails as a fill with white text too; dark, saturated warm hues read as
- *    brown/olive in sRGB by nature, so this is the available improvement within the existing
- *    "same token for fill and text, with white foreground" pattern, not a full fix for that.
- *  - Dark theme: the five surfaces (bg-main through field) are built in OKLCH at equal-feeling
- *    lightness steps (L = .14/.20/.26/.30/.335), not hand-picked hex, so each layer reads as a
- *    distinct step rather than a slightly-different shade of the one below it. Same two brand
- *    hues as before, each pushed to ~90-95% of its maximum in-gamut sRGB chroma at its lightness
- *    (vivid, not pastel, without clipping). Blue --primary (#3e8af6) is 18.1:1 as text on the
- *    page background and 12.4:1 on cards, so --link can use the same family at a slightly
- *    lighter tint (#81aced, 5.2-8.6:1 across every surface). As a BUTTON FILL, white text on
- *    #3e8af6 is only 3.40:1 (fails), so --primary-foreground is a near-black navy (#080d16,
- *    5.72:1), not white.
- *  - Orange --accent/--price (#fb7b29, a vivid near-gamut-edge orange, hue tuned warmer than a
- *    traffic-cone orange) passes as text directly (4.56-7.56:1 across every surface, including
- *    the lightest, --field) and takes the same near-black navy foreground as buttons (7.38:1);
- *    white on it is 2.64:1 and is never used, same as the light theme.
- *  - --border is a soft divider (~1.7:1 on the page background) and is decorative only;
- *    --border-strong (#879ab5) clears 3:1 against every surface real form controls sit on
- *    (4.19:1 on fields, 4.77:1 on cards, 5.44-6.32:1 on page/muted backgrounds).
- *  - Status colors (success/warning/danger/info) are built the same way (OKLCH, ~90% of max
- *    chroma at a lightness tuned per hue) and all use the same near-black navy foreground as the
- *    brand buttons (7.60-9.62:1 depending on color) rather than white, for the same reason. These
- *    colors are also used directly AS TEXT (inline form errors, badges), which needs its own
- *    check: --danger sat lower than the others (L .63) and only cleared 3.07-5.09:1 as text,
- *    failing AA at 4.5:1 on --card/--field where inline errors actually render; it is lightened
- *    to L .73 (#f77e77, 4.70-7.79:1 across every surface) to fix that while keeping the fill
- *    contrast strong. success/warning/info did not have this problem (5.0-9.85:1 as text already).
- *  - Not in the client's named brand hues, added to fill gaps: status colors, hover shades,
- *    --bg-muted, and the darker/lighter link, border and hover shades above.
+ * LIAHONA PALETTE (from the logo: public/images/brand/liahona-logo.jpg)
+ *  - Navy #2a2f3a (the L), gold #d4a46a (the compass star), cream #e8e4da (the paper), near-black #302c2a (the road).
+ *  - Light theme: a cream page with navy ink. Navy fills take cream text (11.7:1). Gold is a fill only and takes navy
+ *    text (5.9:1); as text on cream it is too light, so --link and --price use a deep bronze (#7a4f1a, 5.6-7.1:1)
+ *    and the How It Works numerals a mid bronze (#a87635, 3.1-4.0:1, large type only).
+ *  - Dark theme: a navy-black page, cards in the logo's own navy, cream ink (9.9-14.9:1). Buttons turn cream with
+ *    navy text (10.6:1); gold stays the accent and takes near-black text (7.9:1).
+ *  - --border is decorative only; --border-strong (#857f70 light, #878e9c dark) clears 3:1 on every surface form
+ *    controls sit on.
+ *  - Added to fill gaps, not in the logo: status colours, hover shades, the bronze text shades above.
  *
  * TYPOGRAPHY, SHAPE AND ELEVATION
- *  - Two fonts (src/assets/fonts.ts, self-hosted via next/font): Plus Jakarta Sans for headings,
- *    Inter for body text, labels, buttons and data. No color values here — this is a visual-only
- *    restyle, the palette above is unchanged.
- *  - Shadows are real (not "none"): a tight contact shadow plus a soft ambient one, tinted from
- *    --text-primary (light) / near-black (dark), never a new hue. Defined per theme just like colors
- *    (--shadow-*-value above, mapped in the inline @theme block below) because dark surfaces need a
- *    darker, more opaque shadow than light ones to read as depth at all.
- *  - Radius is small and consistent (sm/md/lg = 3/6/8px): a dependable rental counter, not a soft app.
- *    Hierarchy comes from type and spacing; sections are divided by hairline rules, not tinted bands.
+ *  - Jost (a geometric sans in the spirit of Futura, like the logo's lettering) for headings and DM Sans for body
+ *    text, both self-hosted via next/font (src/assets/fonts.ts). Eyebrows use capitals with the logo's wide
+ *    spacing (--tracking-brand); titles and buttons stay in Title Case.
+ *  - Shadows are soft and tinted from the navy, never a new hue.
+ *  - Radius is gentle (4/8/14/24px): calm and modern without turning soft.
  */
 
 /* ---------- Theme values: LIGHT (base) ---------- */
 :root {
-  --bg-main: #f3f7fe; /* page background */
-  --bg-surface: #fbfdff; /* nav bar, footer, section bands, admin chrome */
-  --bg-muted: #eaf1fa; /* hover, table header, striped rows */
-  --card: #f7faff; /* cards, popovers, modals */
+  --bg-main: #f2efe8; /* page background */
+  --bg-surface: #f8f6f1; /* nav bar, footer, section bands, admin chrome */
+  --bg-muted: #e8e4da; /* hover, table header, striped rows */
+  --card: #fbfaf6; /* cards, popovers, modals */
   --field: #ffffff; /* text inputs */
-  --text-primary: #0c233d; /* body text, headings */
-  --text-secondary: #445a7a; /* labels, captions, hints */
-  --border: #9aa8be; /* card and section outlines */
-  --border-strong: #6b7b94; /* form control borders (needs 3:1) */
-  --overlay: rgb(12 35 61 / 0.5); /* modal backdrop */
+  --text-primary: #2a2f3a; /* body text, headings */
+  --text-secondary: #575c68; /* labels, captions, hints */
+  --border: #d4cdbf; /* card and section outlines */
+  --border-strong: #857f70; /* form control borders (needs 3:1) */
+  --overlay: rgb(42 47 58 / 0.55); /* modal backdrop */
   /* Elevation: a neutral shadow tinted from --text-primary, not a new color. Two layers each (a tight
      contact shadow plus a softer ambient one) so depth reads as real light, not a flat drop shadow. */
-  --shadow-color-sm: 12 35 61;
-  --shadow-color-lg: 12 35 61;
+  --shadow-color-sm: 42 47 58;
+  --shadow-color-lg: 42 47 58;
   --shadow-sm-value:
     0 1px 2px 0 rgb(var(--shadow-color-sm) / 0.06), 0 1px 1px 0 rgb(var(--shadow-color-sm) / 0.04);
   --shadow-md-value:
@@ -100,28 +63,28 @@
   --shadow-lg-value:
     0 20px 40px -12px rgb(var(--shadow-color-lg) / 0.18), 0 6px 12px -6px rgb(var(--shadow-color-sm) / 0.08);
 
-  --link: #0057c4; /* links as text: darker than brand blue, see contrast notes */
-  --price: #a84300; /* prices as text: darker than brand orange, see contrast notes */
-  --primary: #006efd; /* buttons, active states (fills) */
-  --primary-hover: #005ed7;
-  --primary-foreground: #ffffff;
-  --step-numeral: #035dfb; /* How it works numerals: the client's chosen blue, 5.2:1 on the page */
-  --accent: #fd802b; /* important CTAs, badges, highlights (fills) */
-  --accent-hover: #ff9346;
-  --accent-foreground: #0c233d; /* navy: white fails contrast on orange */
-  --secondary: #e3ebf3;
-  --secondary-hover: #d5e0ec;
-  --secondary-foreground: #0c233d;
-  --ring: #006efd; /* focus outline */
+  --link: #7a4f1a; /* links as text: darker than brand blue, see contrast notes */
+  --price: #7a4f1a; /* prices as text: darker than brand orange, see contrast notes */
+  --primary: #2a2f3a; /* buttons, active states (fills) */
+  --primary-hover: #3a4150;
+  --primary-foreground: #f2efe8;
+  --step-numeral: #a87635; /* How it works numerals: the client's chosen blue, 5.2:1 on the page */
+  --accent: #d4a46a; /* important CTAs, badges, highlights (fills) */
+  --accent-hover: #dcb27c;
+  --accent-foreground: #2a2f3a; /* navy: white fails contrast on orange */
+  --secondary: #e8e4da;
+  --secondary-hover: #ddd7ca;
+  --secondary-foreground: #2a2f3a;
+  --ring: #a87635; /* focus outline */
 
-  --success: #15803d;
+  --success: #1e6b47;
   --success-foreground: #ffffff;
-  --warning: #944813;
+  --warning: #93400a;
   --warning-foreground: #ffffff;
-  --danger: #b91c1c; /* also used as error TEXT (6.3:1 on --card) */
-  --danger-hover: #991b1b;
+  --danger: #b42318; /* also used as error TEXT (6.3:1 on --card) */
+  --danger-hover: #912018;
   --danger-foreground: #ffffff;
-  --info: #1c5c66;
+  --info: #1f5f75;
   --info-foreground: #ffffff;
 
   /* Highlighted messages (Alert highlight): a light bright green note and a bright red error, the same
@@ -133,13 +96,13 @@
   --alert-error-border: #b91c1c;
   --alert-error-foreground: #ffffff;
 
-  --placeholder: #e3e8ee;
-  --placeholder-foreground: #445a7a;
-  --placeholder-line: rgb(12 35 61 / 0.06); /* the fine hatching in an empty image slot */
+  --placeholder: #e8e4da;
+  --placeholder-foreground: #575c68;
+  --placeholder-line: rgb(42 47 58 / 0.07); /* the fine hatching in an empty image slot */
   /* The studio backdrop behind vehicle cutouts (.vehicle-stage): light centre, falling off to the edges. */
-  --vehicle-stage-light: #fbfdff; /* tinted toward the page's blue, so the stage doesn't read grey and dull beside it */
-  --vehicle-stage-mid: #eaf0f8;
-  --vehicle-stage-edge: #dce4ef;
+  --vehicle-stage-light: #fbfaf6; /* tinted toward the page's blue, so the stage doesn't read grey and dull beside it */
+  --vehicle-stage-mid: #efebe2;
+  --vehicle-stage-edge: #e2ddd1;
 
   /* Vehicle tags (src/lib/vehicle-tags.ts): a soft tint, a slightly deeper outline and dark text of the same hue.
      Text is 7:1 or more on its tint. Staff pick the colour name; the shades are only ever written here. */
@@ -172,14 +135,22 @@
   --tag-pink-foreground: #8c1754;
   /* The one grade every scenic photo shares on the light page: a little more colour and depth, warmed a touch so
      seas and skies read sunny rather than cyan against the cool page. */
-  --photo-grade: saturate(1.1) contrast(1.07) sepia(0.06);
+  --photo-grade: saturate(1.05) contrast(1.04);
   /* Text set straight on the home photo (bright sky and sea in both themes): white over a soft dark shadow. */
   --hero-photo-text: #fff;
   --hero-photo-text-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 14px rgb(0 0 0 / 0.35);
+  /* The home hero: a navy field drawn from the logo's L, with cream type and the gold of its compass star. */
+  --hero-bg: #2a2f3a;
+  --hero-bg-deep: #22262f;
+  --hero-ink: #f2efe8;
+  --hero-muted: #c9c4b8;
+  --hero-line: rgb(242 239 232 / 0.14);
+  --hero-gold: #d4a46a;
+  --hero-glow: rgb(212 164 106 / 0.16); /* the warm light around the compass star */
   --hero-image-opacity: 0.95; /* the home backdrop photo on the light page: near full strength; a mist of page colour over the text zone keeps it readable (see .hero-backdrop) */
 
   /* Buttons with a fill: a 1px top highlight and a tight drop, so they read as pressable objects. */
-  --shadow-button-value: inset 0 1px 0 0 rgb(255 255 255 / 0.28), 0 1px 2px 0 rgb(12 35 61 / 0.18);
+  --shadow-button-value: inset 0 1px 0 0 rgb(255 255 255 / 0.18), 0 1px 2px 0 rgb(42 47 58 / 0.2);
   /* The hero's booking bar: lifted clearly above the page and the band it crosses into. */
   --shadow-float-value:
     0 32px 64px -24px rgb(12 35 61 / 0.28), 0 12px 24px -12px rgb(12 35 61 / 0.12), 0 0 0 1px rgb(12 35 61 / 0.04);
@@ -199,19 +170,19 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-main: #030915; /* page background */
-  --bg-surface: #0e1623; /* nav bar, footer, section bands, admin chrome */
-  --bg-muted: #1a2434; /* hover, table header, striped rows */
-  --card: #232e3f; /* cards, popovers, modals, the search panel */
-  --field: #2b3749; /* text inputs */
-  --text-primary: #eff4fc;
-  --text-secondary: #a4b2c8;
-  --border: #2e3948; /* card and section outlines (decorative, not a control boundary) */
-  --border-strong: #879ab5; /* form control borders (needs 3:1, see contrast notes) */
-  --overlay: rgb(3 9 21 / 0.7);
+  --bg-main: #15181e; /* page background */
+  --bg-surface: #1c2028; /* nav bar, footer, section bands, admin chrome */
+  --bg-muted: #242933; /* hover, table header, striped rows */
+  --card: #2a2f3a; /* cards, popovers, modals, the search panel */
+  --field: #323845; /* text inputs */
+  --text-primary: #efebe2;
+  --text-secondary: #b8b2a6;
+  --border: #3a404c; /* card and section outlines (decorative, not a control boundary) */
+  --border-strong: #878e9c; /* form control borders (needs 3:1, see contrast notes) */
+  --overlay: rgb(10 12 16 / 0.72);
   /* Dark surfaces need darker, more opaque shadows to read against navy; same neutral tint, no new hue. */
-  --shadow-color-sm: 2 7 14;
-  --shadow-color-lg: 2 7 14;
+  --shadow-color-sm: 5 6 9;
+  --shadow-color-lg: 5 6 9;
   --shadow-sm-value:
     0 1px 2px 0 rgb(var(--shadow-color-sm) / 0.45), 0 1px 1px 0 rgb(var(--shadow-color-sm) / 0.3);
   --shadow-md-value:
@@ -219,19 +190,19 @@
   --shadow-lg-value:
     0 24px 48px -12px rgb(var(--shadow-color-lg) / 0.65), 0 8px 16px -8px rgb(var(--shadow-color-sm) / 0.4);
 
-  --link: #81aced; /* lighter tint of --primary: see contrast notes */
-  --price: #fb7b29;
-  --primary: #3e8af6; /* icons, selected/active states, buttons, focus */
-  --primary-hover: #72a6f2;
-  --primary-foreground: #080d16; /* navy: white fails on this blue, see contrast notes */
-  --step-numeral: #3e8af6; /* the light theme's #035dfb is too dark on navy, so the dark brand blue */
-  --accent: #fb7b29; /* booking CTAs and prices */
-  --accent-hover: #ff9346; /* lighter but keeps its chroma (OKLCH C .158); #f99e6e dropped to .126 and read as salmon */
-  --accent-foreground: #080d16;
-  --secondary: #2b3647;
-  --secondary-hover: #394658;
-  --secondary-foreground: #eff4fc;
-  --ring: #3e8af6;
+  --link: #e2be8c; /* lighter tint of --primary: see contrast notes */
+  --price: #e2be8c;
+  --primary: #e8e4da; /* icons, selected/active states, buttons, focus */
+  --primary-hover: #f6f3ec;
+  --primary-foreground: #2a2f3a; /* navy: white fails on this blue, see contrast notes */
+  --step-numeral: #d4a46a; /* the light theme's #035dfb is too dark on navy, so the dark brand blue */
+  --accent: #d4a46a; /* booking CTAs and prices */
+  --accent-hover: #e0b783; /* lighter but keeps its chroma (OKLCH C .158); #f99e6e dropped to .126 and read as salmon */
+  --accent-foreground: #15181e;
+  --secondary: #323845;
+  --secondary-hover: #3d4452;
+  --secondary-foreground: #efebe2;
+  --ring: #d4a46a;
 
   --success: #35c26c;
   --success-foreground: #080d16;
@@ -243,12 +214,12 @@
   --info: #33b3e5;
   --info-foreground: #080d16;
 
-  --placeholder: #1a2434;
-  --placeholder-foreground: #a4b2c8;
-  --placeholder-line: rgb(164 178 200 / 0.07);
-  --vehicle-stage-light: #4a5669;
-  --vehicle-stage-mid: #323d4f;
-  --vehicle-stage-edge: #253042;
+  --placeholder: #242933;
+  --placeholder-foreground: #b8b2a6;
+  --placeholder-line: rgb(239 235 226 / 0.06);
+  --vehicle-stage-light: #4a505c;
+  --vehicle-stage-mid: #353b47;
+  --vehicle-stage-edge: #272c36;
 
   /* Vehicle tags: a deep tint of each hue on navy, with light text of the same hue (7:1 or more). */
   --tag-gray: #2b3647;
@@ -279,6 +250,8 @@
   --tag-pink-border: #752b62;
   --tag-pink-foreground: #ffb0dc;
   --photo-grade: none; /* the dark page's overlays already unify the photos */
+  --hero-bg: #1c2028;
+  --hero-bg-deep: #15181e;
   --hero-image-opacity: 0.6; /* the home backdrop photo: present, but under the headline's contrast */
 
   --shadow-button-value: inset 0 1px 0 0 rgb(255 255 255 / 0.3), 0 1px 2px 0 rgb(2 7 14 / 0.5);
@@ -333,6 +306,13 @@
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
 
+  --color-hero: var(--hero-bg);
+  --color-hero-deep: var(--hero-bg-deep);
+  --color-hero-ink: var(--hero-ink);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-line: var(--hero-line);
+  --color-hero-gold: var(--hero-gold);
+
   --color-placeholder: var(--placeholder);
   --color-placeholder-foreground: var(--placeholder-foreground);
 
@@ -384,8 +364,8 @@
 
   /* Website editor → Branding: each logo is previewed on the page background of the theme it is for, whichever
      theme the editor is in (the light and dark --bg-main above). */
-  --color-logo-on-light: #f3f7fe;
-  --color-logo-on-dark: #030915;
+  --color-logo-on-light: #f2efe8;
+  --color-logo-on-dark: #15181e;
 
   /* Shadows, like colors, differ per theme (see the shadow-*-value declarations above), so they are
      resolved here with `inline` rather than in the fixed @theme block below. */
@@ -435,21 +415,25 @@
   --text-7xl--line-height: 4.5rem;
 
   /* Letter spacing. Display is for the hero headline only; tight for every other heading. */
-  --tracking-display: -0.035em;
-  --tracking-tight: -0.02em;
+  --tracking-display: -0.01em;
+  --tracking-tight: 0em;
   --tracking-label: 0.01em;
+  /* Eyebrows and small labels set in capitals, spaced like the logo's "TOURS & CAR RENTAL". */
+  --tracking-brand: 0.28em;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
-  --font-weight-bold: 700;
-  --font-weight-extrabold: 800;
+  /* Jost reads best light and open: bold and extra bold both resolve to its semibold. */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
 
   /* ---------- Shape ---------- */
   --radius-*: initial;
-  --radius-sm: 0.1875rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.5rem;
   --radius-full: 9999px;
 
   /* ---------- Spacing ---------- */

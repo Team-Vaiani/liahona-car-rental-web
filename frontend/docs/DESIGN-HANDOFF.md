@@ -115,7 +115,7 @@ Go component by component against Figma, starting with the most used: Button, In
 | Home | `/` | `src/app/(public)/page.tsx` | Hero, quick search (location + dates), featured vehicles, how it works, customer reviews (only the ones staff switched on, with a "Write a review" button), call to action |
 | Vehicles | `/vehicles` | `src/app/(public)/vehicles/page.tsx` | Catalog of vehicle types with filters (type, price, seats), sorting, pagination, and a trip summary when dates are given |
 | Vehicle detail | `/vehicles/[slug]` | `src/app/(public)/vehicles/[slug]/page.tsx` | Gallery, example ("Toyota Vios or similar"), type, seats, price and Book now — deliberately no other text |
-| Special offers | `/special-offers` | `src/app/(public)/special-offers/page.tsx` | Static marketing copy: weekly/monthly rates, with-driver, tours, point-to-point |
+| Tours | `/tours` | `src/app/(public)/tours/page.tsx` | One invitation ("Discover Palawan by Booking Your Personalized Tour with Us") and a Contact Us button to `/contact?tour=1`. |
 | About | `/about` | `src/app/(public)/about/page.tsx` | Company story and team |
 | Contact | `/contact` | `src/app/(public)/contact/page.tsx` | Contact details and message form (creates a New lead) |
 | Leave a review | `/review` | `src/app/(public)/review/page.tsx` | Name, star rating, comment and booking reference. Saved privately (linked from the footer) |
@@ -144,7 +144,7 @@ Each staff member has a role, and the role decides which pages they can open: th
 | Reviews | `/admin/reviews` | Read every customer review and switch each one on or off for the website. "Add review": staff write a review themselves with a photo (e.g. the customer with their car), the name and the stars; the home page shows the photo with the review. Delete a review |
 | Emails | `/admin/emails` | Preview every email the website sends, and the list of emails it has sent (status, retries) |
 | Payment options | `/admin/payment-options` | Switch each payment method on or off for the pay page, and upload the company's own QR code (e.g. GCash) that customers pay by scanning |
-| Website editor | `/admin/website` | The public website's texts and pictures, renter photos, vehicle types (with their daily rates), Tours & Transfers trips, and the delivery and collection fees of each area (Iloilo City, the airport) |
+| Website editor | `/admin/website` | The public website's texts and pictures, renter photos, vehicle types (with their daily rates), and the delivery and collection fees of each area (Iloilo City, the airport) |
 | Users | `/admin/users` | Owner only. Staff accounts (add, edit, give a role, deactivate) and roles (which pages each one opens) |
 
 Other files that are not pages but affect what visitors get: `src/app/sitemap.ts`, `src/app/robots.ts`,

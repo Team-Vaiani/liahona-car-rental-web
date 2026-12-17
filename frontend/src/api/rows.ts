@@ -17,7 +17,6 @@ import { knownPermissions } from "@/lib/constants";
 import type { Activity, Booking, ContactDetail, Customer, Lead, Payment, RentalPhoto, Review, Role, Task, TourKind, User, Vehicle, VehicleTag } from "@/types";
 import type { GeoPoint } from "@/lib/delivery";
 import { isTagColor } from "@/lib/vehicle-tags";
-import { TOUR_KINDS, tripInputSchema, type Trip, type TripInput } from "@/lib/trips";
 
 /**
  * Database rows (snake_case, as in backend/supabase/migrations) and their conversion into the types the
@@ -397,85 +396,6 @@ export const toRentalPhoto = (row: RentalPhotoRow, photoUrl: string): RentalPhot
   // Anything unexpected shows with the car renters, where every photo started.
   section: row.section === "tours" ? "tours" : "renters",
   createdAt: row.created_at,
-});
-
-export interface TripRow {
-  id: string;
-  slug: string;
-  kind: string;
-  name: string;
-  price: number;
-  unit: string;
-  capacity: string;
-  facts: unknown;
-  tagline: string;
-  intro: string;
-  /** Added by …_vehicles_in_website_editor.sql; missing until that migration is applied. */
-  description?: string | null;
-  sections: unknown;
-  highlights: unknown;
-  itinerary: unknown;
-  inclusions: unknown;
-  closing: unknown;
-  photos: unknown;
-  map: unknown;
-  published: boolean;
-  sort_order: number;
-}
-
-/** The JSON parts are checked field by field: one the website cannot read shows as empty rather than breaking the page. */
-export function toTrip(row: TripRow): Trip {
-  const fields = tripInputSchema.shape;
-  const read = <K extends Exclude<keyof TripInput, "kind">>(key: K, value: unknown): TripInput[K] => {
-    const parsed = fields[key].safeParse(value);
-    if (parsed.success) return parsed.data as TripInput[K];
-    console.warn(`Trip "${row.slug}": could not read ${key}`, parsed.error.issues);
-    return fields[key].parse(undefined) as TripInput[K];
-  };
-  return {
-    id: row.id,
-    slug: row.slug,
-    kind: (TOUR_KINDS as readonly string[]).includes(row.kind) ? (row.kind as TourKind) : "tours",
-    name: row.name,
-    price: row.price,
-    unit: row.unit,
-    capacity: row.capacity,
-    facts: read("facts", row.facts),
-    tagline: row.tagline,
-    intro: row.intro,
-    description: row.description ?? "",
-    sections: read("sections", row.sections),
-    highlights: read("highlights", row.highlights),
-    itinerary: read("itinerary", row.itinerary),
-    inclusions: read("inclusions", row.inclusions),
-    closing: read("closing", row.closing),
-    photos: read("photos", row.photos),
-    map: read("map", row.map),
-    published: row.published,
-    sortOrder: row.sort_order,
-  };
-}
-
-/** A trip as the trips table takes it. */
-export const fromTripInput = (trip: TripInput) => ({
-  slug: trip.slug,
-  kind: trip.kind,
-  name: trip.name,
-  price: trip.price,
-  unit: trip.unit,
-  capacity: trip.capacity,
-  facts: trip.facts,
-  tagline: trip.tagline,
-  intro: trip.intro,
-  description: trip.description,
-  sections: trip.sections,
-  highlights: trip.highlights,
-  itinerary: trip.itinerary,
-  inclusions: trip.inclusions,
-  closing: trip.closing,
-  photos: trip.photos,
-  map: trip.map,
-  published: trip.published,
 });
 
 /** `photoUrl`: the public link to row.photo_path (src/api/reviews.ts makes it). */

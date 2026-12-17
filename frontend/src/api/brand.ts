@@ -4,11 +4,11 @@ import { db, SITE_IMAGES_BUCKET } from "./supabase";
 
 /**
  * The logos in use: the ones uploaded on Website editor → Branding, or else the files shipped with the website
- * (public/images/logo.png, logo-dark.png and logo-square.png, set in assets/config.ts and lib/seo.ts).
+ * (public/images/brand/logo.png, logo-dark.png and logo-square.png, set in assets/config.ts and lib/seo.ts).
  */
 
 /** The square logo shipped with the website (link previews, Google). */
-export const BUILT_IN_SHARE_LOGO = "/images/logo-square.png";
+export const BUILT_IN_SHARE_LOGO = "/images/brand/logo-square.png";
 
 /** An uploaded logo's public link in the site-images bucket. */
 export function logoFileUrl(file: LogoFile): string {

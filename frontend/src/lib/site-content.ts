@@ -125,7 +125,8 @@ const legalBody = (sections: readonly { title: string; body: readonly string[] }
   sections.map((section) => `<h2>${escapeHtml(section.title)}</h2>${paragraphs(section.body)}`).join("");
 
 /** The team photos shipped with the website, in the order of content.about.team.members. */
-const TEAM_PHOTO_FILES = ["/images/team/peter.jpg", "/images/team/erika.jpg", "/images/team/cynde.jpg"];
+/** Built-in team photos, one per member in content.about.team (none yet: staff add them in Website editor → About). */
+const TEAM_PHOTO_FILES: string[] = [];
 
 const [storyLead, ...storyRest] = content.about.story.body;
 

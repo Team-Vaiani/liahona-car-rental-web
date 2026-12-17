@@ -39,33 +39,36 @@ export default async function AboutPage() {
         </div>
       </Section>
 
-      <Section aria-labelledby="team-heading">
-        <div className="flex flex-col gap-8 md:gap-10">
-          <h2 id="team-heading">{about.teamTitle}</h2>
-          {/* Phones: compact rows (photo beside the name). From sm: three photos that settle in turn. */}
-          <Reveal as="ul" className="grid gap-y-6 sm:grid-cols-3 sm:gap-x-6 lg:gap-x-10">
-            {about.team.map((member, index) => (
-              <li
-                key={index}
-                data-reveal-item=""
-                className="flex items-center gap-4 sm:flex-col sm:items-stretch sm:gap-4"
-              >
-                <Media
-                  asset={{ src: pictureUrl(member.photo), alt: `${member.name}, ${member.role}`, label: member.name, ratio: "square" }}
-                  sizes="(min-width: 64rem) 25vw, (min-width: 40rem) 33vw, 6rem"
-                  className="w-24 shrink-0 sm:w-auto"
-                  // Uploads come from Supabase Storage, already scaled down.
-                  unoptimized={member.photo?.kind === "upload"}
-                />
-                <div className="flex flex-col gap-0.5 sm:border-t sm:border-border sm:pt-4">
-                  <p className="font-heading text-lg font-bold tracking-tight md:text-xl">{member.name}</p>
-                  <p className="text-sm text-muted">{member.role}</p>
-                </div>
-              </li>
-            ))}
-          </Reveal>
-        </div>
-      </Section>
+      {/* Shown once the team is added (Website editor → About). */}
+      {about.team.length > 0 && (
+        <Section aria-labelledby="team-heading">
+          <div className="flex flex-col gap-8 md:gap-10">
+            <h2 id="team-heading">{about.teamTitle}</h2>
+            {/* Phones: compact rows (photo beside the name). From sm: three photos that settle in turn. */}
+            <Reveal as="ul" className="grid gap-y-6 sm:grid-cols-3 sm:gap-x-6 lg:gap-x-10">
+              {about.team.map((member, index) => (
+                <li
+                  key={index}
+                  data-reveal-item=""
+                  className="flex items-center gap-4 sm:flex-col sm:items-stretch sm:gap-4"
+                >
+                  <Media
+                    asset={{ src: pictureUrl(member.photo), alt: `${member.name}, ${member.role}`, label: member.name, ratio: "square" }}
+                    sizes="(min-width: 64rem) 25vw, (min-width: 40rem) 33vw, 6rem"
+                    className="w-24 shrink-0 sm:w-auto"
+                    // Uploads come from Supabase Storage, already scaled down.
+                    unoptimized={member.photo?.kind === "upload"}
+                  />
+                  <div className="flex flex-col gap-0.5 sm:border-t sm:border-border sm:pt-4">
+                    <p className="font-heading text-lg font-bold tracking-tight md:text-xl">{member.name}</p>
+                    <p className="text-sm text-muted">{member.role}</p>
+                  </div>
+                </li>
+              ))}
+            </Reveal>
+          </div>
+        </Section>
+      )}
 
       <Band>
         <Section aria-labelledby="values-heading">

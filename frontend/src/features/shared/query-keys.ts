@@ -37,14 +37,6 @@ export const rentalPhotoKeys = {
   public: () => [...rentalPhotoKeys.all, "public"] as const,
 };
 
-export const tripKeys = {
-  all: ["trips"] as const,
-};
-
-export const vlogKeys = {
-  all: ["vlogs"] as const,
-};
-
 export const siteContentKeys = {
   all: ["site-content"] as const,
 };
