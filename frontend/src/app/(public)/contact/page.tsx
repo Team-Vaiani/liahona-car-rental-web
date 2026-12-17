@@ -30,7 +30,7 @@ export default async function ContactPage({
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-12">
         {/* Phones: the photo drops below the form, so the form follows straight after the details. */}
         <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-8">
-          <PageHeader display title={t.title} description={t.subtitle} />
+          <PageHeader display eyebrow={t.eyebrow} title={t.title} description={t.subtitle} />
 
           {/* One rhythm down the column: each detail opens on a rule, phone and hours large, address small. */}
           <section aria-labelledby="details-heading" className="flex flex-col">

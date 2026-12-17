@@ -1,62 +1,40 @@
-import { Reveal, Section } from "@/components/ui";
+import { Reveal, Section, SectionHeading } from "@/components/ui";
 
 /**
- * The booking steps as one route: each numeral is joined to the next by a dashed line, like a road's
- * lane marking, so the eye runs 1 → 2 → 3 → 4. Wide screens run it across in four columns; phones run
- * it down, the line dropping from each numeral to the next. On first view the numerals settle in turn and each leg of the route
- * draws after them (see .steps-leg in globals.css). On phones each sentence starts its own line, in
- * smaller type with balanced lines, so the short steps read as tidy blocks instead of ragged paragraphs.
+ * The booking steps as four cards in a row (two by two on tablets, a column on phones). Each opens with its
+ * number in a gold-ringed disc and a hairline that runs to the card's edge, so the four read as one route.
+ * The cards settle in turn on first view.
  */
 export function HowItWorks({
+  eyebrow,
   title,
   steps,
 }: {
+  eyebrow?: string;
   title: string;
   steps: readonly { title: string; body: string }[];
 }) {
   return (
-    <Section variant="ruled" aria-labelledby="how-it-works-heading">
-      <div className="flex flex-col gap-8 md:gap-12">
-        <h2 id="how-it-works-heading">{title}</h2>
-        <Reveal as="ol" className="grid lg:grid-cols-4">
-          {steps.map((step, index) => {
-            const last = index === steps.length - 1;
-            return (
-              <li
-                key={step.title}
-                data-reveal-item=""
-                className="grid grid-cols-[auto_1fr] gap-x-3 lg:grid-cols-1 lg:gap-x-0 lg:gap-y-5"
-              >
-                {/* Numeral and the leg of the route to the next step: down on phones, across on wide screens. */}
-                <div aria-hidden="true" className="flex w-10 flex-col items-center lg:w-auto lg:flex-row lg:items-center lg:gap-5">
-                  <span className="font-heading text-5xl leading-none font-extrabold tracking-display text-step-numeral tabular-nums max-lg:text-4xl">
-                    {index + 1}
-                  </span>
-                  {!last && (
-                    <span className="steps-leg mt-3 mb-2 flex-1 border-l-2 border-dashed border-border-strong lg:mt-0 lg:mb-0 lg:mr-5 lg:border-t-2 lg:border-l-0" />
-                  )}
-                </div>
-                <div className={last ? "flex flex-col gap-1 lg:pr-0" : "flex flex-col gap-1 pb-8 lg:pr-8 lg:pb-0"}>
-                  <h3 className="text-lg max-lg:text-base">{step.title}</h3>
-                  <p className="max-w-md text-muted max-lg:text-sm max-lg:leading-relaxed lg:max-w-xs">
-                    {sentences(step.body).map((sentence, i) => (
-                      <span key={i} className="max-lg:block max-lg:text-balance">
-                        {i > 0 && " "}
-                        {sentence}
-                      </span>
-                    ))}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </Reveal>
-      </div>
+    <Section aria-labelledby="how-it-works-heading">
+      <SectionHeading id="how-it-works-heading" eyebrow={eyebrow} title={title} />
+      <Reveal as="ol" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+        {steps.map((step, index) => (
+          <li
+            key={step.title}
+            data-reveal-item=""
+            className="flex flex-col gap-4 rounded-lg border border-border bg-card p-6 shadow-sm"
+          >
+            <div aria-hidden="true" className="flex items-center gap-3">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-accent font-heading text-base font-semibold text-step-numeral tabular-nums">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <h3 className="text-lg">{step.title}</h3>
+            <p className="text-muted">{step.body}</p>
+          </li>
+        ))}
+      </Reveal>
     </Section>
   );
-}
-
-/** "One. Two." → ["One.", "Two."] */
-function sentences(text: string): string[] {
-  return text.split(/(?<=[.!?])\s+/);
 }

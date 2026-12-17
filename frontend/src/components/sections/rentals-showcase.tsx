@@ -23,7 +23,7 @@ const t = content.home.rentals;
  * PhotoGallery over the page. Until staff have added photos there is nothing to show, so it links to the
  * section's page (Tours & Transfers, or the vehicles) instead.
  */
-export function RentalsShowcase({ section }: { section: RentalPhotoSection }) {
+export function RentalsShowcase({ section, hideWhenEmpty = false }: { section: RentalPhotoSection; hideWhenEmpty?: boolean }) {
   const s = t.sections[section];
   const headingId = `rentals-${section}-heading`;
   const trackRef = useRef<HTMLUListElement>(null);
@@ -67,6 +67,9 @@ export function RentalsShowcase({ section }: { section: RentalPhotoSection }) {
 
   const arrow =
     "absolute top-1/2 z-10 -translate-y-1/2 rounded-full border-border bg-surface shadow-md hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-0";
+
+  // Until staff add photos, a page can leave the section out rather than show empty frames.
+  if (hideWhenEmpty && mine.length === 0) return null;
 
   return (
     <Section variant="ruled" aria-labelledby={headingId}>

@@ -266,6 +266,33 @@
     0 2px 4px 0 rgb(2 7 14 / 0.6), 0 22px 40px -14px rgb(2 7 14 / 0.8), 0 60px 100px -32px rgb(2 7 14 / 0.95);
 }
 
+/* ---------- Ink: a navy scope inside either theme ----------
+   `.ink` turns a block (the header's top strip, the tours panel, the footer) into the logo's navy field: the
+   semantic colours inside it are remapped to the hero values, so ordinary components read light-on-navy
+   without their own variants. The `dark:` variant also applies inside it (see globals.css). */
+.ink {
+  --bg-main: var(--hero-bg);
+  --bg-surface: var(--hero-bg);
+  --bg-muted: var(--hero-bg-deep);
+  --card: var(--hero-bg-deep);
+  --text-primary: var(--hero-ink);
+  --text-secondary: var(--hero-muted);
+  --border: var(--hero-line);
+  --border-strong: rgb(242 239 232 / 0.42);
+  --link: var(--hero-gold);
+  --price: var(--hero-gold);
+  --primary: var(--hero-ink);
+  --primary-hover: #ffffff;
+  --primary-foreground: var(--hero-bg);
+  --secondary: rgb(242 239 232 / 0.08);
+  --secondary-hover: rgb(242 239 232 / 0.14);
+  --secondary-foreground: var(--hero-ink);
+  --step-numeral: var(--hero-gold);
+  --ring: var(--hero-gold);
+  background-color: var(--hero-bg);
+  color: var(--hero-ink);
+}
+
 /* ---------- Tailwind names: point at the theme values above ---------- */
 @theme static inline {
   /* Remove Tailwind's built-in palette so only our semantic colors exist. */

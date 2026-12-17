@@ -69,23 +69,27 @@ export function VehicleCard({
         The card shows only the first photo (the card photo); any photos after it are for the vehicle's own page
         (VehicleGallery), where visitors swipe through them.
       */}
-      <MediaCarousel
-        zoom
-        assets={[vehicle.images[0] ?? images.vehicle]}
-        hostSelector="article"
-        sizes={
-          layout === "feature"
-            ? "(min-width: 64rem) 55vw, 100vw"
-            : isRow
-              ? "(min-width: 64rem) 10rem, 100vw"
-              : `(min-width: 64rem) 33vw, (min-width: 40rem) 50vw, ${narrow ? "50vw" : "100vw"}`
-        }
-        className={cn(
-          "vehicle-stage aspect-video rounded-none border-0 border-b",
-          layout !== "tile" && "max-lg:aspect-[3/2] max-lg:[&_img]:origin-center max-lg:[&_img]:[transform:scale(1.333)]",
-          isRow && "lg:aspect-photo lg:w-40 lg:shrink-0 lg:border-r lg:border-b-0 lg:[&_img]:object-contain",
-        )}
-      />
+      <div className={cn(layout === "tile" && "p-2 pb-0", isRow && "lg:shrink-0")}>
+        <MediaCarousel
+          zoom
+          assets={[vehicle.images[0] ?? images.vehicle]}
+          hostSelector="article"
+          sizes={
+            layout === "feature"
+              ? "(min-width: 64rem) 55vw, 100vw"
+              : isRow
+                ? "(min-width: 64rem) 10rem, 100vw"
+                : `(min-width: 64rem) 33vw, (min-width: 40rem) 50vw, ${narrow ? "50vw" : "100vw"}`
+          }
+          className={cn(
+            "vehicle-stage aspect-video",
+            // Catalog tiles: the photo is inset in the card, on its own rounded stage. The home picks run edge to edge.
+            layout === "tile" ? "rounded-md border-0" : "rounded-none border-0 border-b",
+            layout !== "tile" && "max-lg:aspect-[3/2] max-lg:[&_img]:origin-center max-lg:[&_img]:[transform:scale(1.333)]",
+            isRow && "lg:aspect-photo lg:w-40 lg:shrink-0 lg:border-r lg:border-b-0 lg:[&_img]:object-contain",
+          )}
+        />
+      </div>
 
       <div
         className={cn(
@@ -96,6 +100,9 @@ export function VehicleCard({
         )}
       >
         <div className="flex flex-col gap-1">
+          {layout === "tile" && (
+            <p className={cn("eyebrow text-[0.6875rem] text-price", narrow && "max-sm:text-[0.625rem]")}>{t.type(vehicle.category)}</p>
+          )}
           <h3
             className={cn(
               layout === "tile" ? "text-lg" : "text-xl md:text-2xl",
@@ -111,10 +118,10 @@ export function VehicleCard({
             </Link>
           </h3>
           <p className={cn("text-sm text-muted", narrow && "max-sm:text-xs")}>
-            {t.type(vehicle.category)}
+            {layout !== "tile" && t.type(vehicle.category)}
             {vehicle.seats !== undefined && (
               <>
-                {" · "}
+                {layout !== "tile" && " · "}
                 <span className="whitespace-nowrap">{t.seats(vehicle.seats)}</span>
               </>
             )}
@@ -130,6 +137,7 @@ export function VehicleCard({
         <div
           className={cn(
             "mt-auto flex flex-wrap items-end justify-between gap-2",
+            layout === "tile" && "border-t border-border pt-4",
             narrow && "max-sm:flex-col max-sm:items-stretch",
           )}
         >

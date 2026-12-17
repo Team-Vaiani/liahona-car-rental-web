@@ -78,6 +78,8 @@ export const content = {
       },
     ],
     phoneLabel: "Call Us ", // the space keeps search engines from reading "Call Us0917…"
+    /** The header's navy top strip (wide screens). */
+    topBar: { place: "Puerto Princesa · Palawan", delivery: "Delivery to Your Hotel or the Airport", call: "Call or Text" },
     socialsTitle: "Follow or Message Us",
     legal: "© 2026 Liahona Tours & Car Rental. All Rights Reserved.",
     credit: "Powered by VAIANI",
@@ -257,6 +259,9 @@ export const content = {
     returnDate: "Return Date",
     returnTime: "Return Time",
     submit: "Search Vehicles",
+    /** The home hero's booking card. */
+    panelEyebrow: "Book Online",
+    panelTitle: "Plan Your Drive",
   },
 
   home: {
@@ -272,13 +277,26 @@ export const content = {
       toursTitle: "Personalized Tours",
       toursBody: "Discover Palawan by booking your personalized tour with us.",
       toursLink: "Plan Your Tour",
+      /** Three short promises under the subtitle. */
+      perksLabel: "Why Rent With Us",
+      perks: ["Airport and Hotel Delivery", "Clear Daily Rates", "Self-Drive or With a Driver"],
+    },
+    /** The navy tours panel between the fleet and How It Works. */
+    toursPanel: {
+      eyebrow: "Personalized Tours",
+      title: "Discover Palawan by Booking Your Personalized Tour with Us",
+      body: "Island hopping, lagoons, beaches or a quiet day around the city. Tell us what you would love to see and we will plan the day around you.",
+      primary: "Plan Your Tour",
+      secondary: "Contact Us",
     },
     featured: {
+      eyebrow: "Our Fleet",
       title: "Featured Vehicles",
       description: "A few of our most popular cars.",
       viewAll: "View All Vehicles",
     },
     howItWorks: {
+      eyebrow: "Simple Booking",
       title: "How It Works",
       steps: [
         { title: "Tell Us Where and When", body: "Pin the place and set your dates. We bring the vehicle to you and fetch it after." },
@@ -313,6 +331,7 @@ export const content = {
       slide: (n: number, total: number) => `${n} of ${total}`,
     },
     reviews: {
+      eyebrow: "Happy Renters",
       title: "What Customers Say",
       description: "Reviews from people who have rented with us.",
       photoAlt: (name: string) => `${name} with the car they rented`,
@@ -623,6 +642,7 @@ export const content = {
       title: "About Us",
       description: "Learn about Liahona Tours & Car Rental, our values and our team in Puerto Princesa, Palawan.",
     },
+    eyebrow: "Our Story",
     title: "About Us",
     story: {
       title: "Our Story",
@@ -671,6 +691,7 @@ export const content = {
       description:
         "Every car in our fleet, from the Toyota Vios to the Toyota Fortuner and HiAce Grandia, with daily rates in PHP.",
     },
+    eyebrow: "Our Fleet",
     title: "Our Vehicles",
     description: "Every car in our fleet, each with its own page. Filter by type, price and seats.",
     filtersTitle: "Filters",
@@ -1175,6 +1196,7 @@ export const content = {
       title: "Contact Us",
       description: "Call, email or send us a message and we will get back to you.",
     },
+    eyebrow: "Get in Touch",
     title: "Contact Us",
     subtitle: "Questions about a rental? Send us a message.",
     details: {
@@ -2144,7 +2166,7 @@ export const content = {
       featured: {
         title: "Featured Vehicles",
         description:
-          "Choose the cars in the home page's Featured Vehicles section, and their order. The first one gets the large card; the rest are listed beside it.",
+          "Choose the cars in the home page's Featured Vehicles section, and their order. They show as a row of cards, three across on wide screens.",
         pickedTitle: "On the Home Page",
         pickedEmpty: "No cars featured. The home page hides the section until you add one.",
         count: (n: number) => (n === 1 ? "1 car" : `${n} cars`),

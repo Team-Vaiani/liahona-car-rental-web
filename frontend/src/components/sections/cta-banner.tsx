@@ -24,14 +24,15 @@ export function CtaBanner({
     <Section aria-labelledby="cta-heading" className={afterBand ? undefined : "pt-0 md:pt-0"}>
       <Card
         variant="raised"
-        className="gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:gap-8 md:px-10 md:py-8"
+        // The brand's gold, so the last ask on a page is the warmest thing on it.
+        className="gap-5 border-accent bg-accent p-6 text-accent-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-8 md:px-10 md:py-10"
       >
         <div className="flex flex-col gap-2">
           <h2 id="cta-heading" className="text-2xl font-extrabold tracking-display md:text-3xl">
             {title}
           </h2>
           {body?.map((paragraph) => (
-            <p key={paragraph} className="max-w-prose text-muted">
+            <p key={paragraph} className="max-w-prose text-accent-foreground/80">
               {paragraph}
             </p>
           ))}
@@ -41,7 +42,7 @@ export function CtaBanner({
         <Button
           asChild
           size="lg"
-          variant="accent"
+          variant="primary"
           className="w-full shrink-0 hover:shadow-lg sm:w-auto motion-safe:hover:-translate-y-0.5"
         >
           <Link href={href}>

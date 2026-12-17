@@ -3,7 +3,7 @@ import { pictureUrl } from "@/api/site-content";
 import { getSiteContent } from "@/api/site-content-cache";
 import { CtaBanner } from "@/components/sections/cta-banner";
 import { RichText } from "@/components/sections/rich-text";
-import { Band, Media, Reveal, Section } from "@/components/ui";
+import { Band, Media, PageHeader, Reveal, Section } from "@/components/ui";
 import { content } from "@/content";
 import { buildMetadata } from "@/lib/seo";
 
@@ -25,7 +25,7 @@ export default async function AboutPage() {
       {/* The story's opening line is its heading, held beside the paragraphs on wide screens while they scroll past. */}
       <Section>
         <div className="flex flex-col gap-10 lg:gap-16">
-          <h1 className="text-display">{t.title}</h1>
+          <PageHeader display eyebrow={t.eyebrow} title={t.title} />
           <section aria-labelledby="story-heading" className="grid gap-8 lg:grid-cols-12 lg:gap-12">
             <h2
               id="story-heading"

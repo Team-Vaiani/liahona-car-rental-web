@@ -30,8 +30,12 @@ export function PublicReviews() {
    */
   const header = (
     <div className="flex flex-col gap-5 lg:gap-8">
-      <div className="flex flex-col gap-1 lg:gap-2">
-        <h2 id="reviews-heading">{t.title}</h2>
+      <div className="flex flex-col gap-3">
+        <p className="flex items-center gap-3">
+          <span aria-hidden="true" className="h-0.5 w-10 rounded-full bg-accent" />
+          <span className="eyebrow text-price">{t.eyebrow}</span>
+        </p>
+        <h2 id="reviews-heading" className="text-3xl md:text-4xl">{t.title}</h2>
         <p className="text-muted lg:text-lg">{t.description}</p>
       </div>
       {hasReviews && (

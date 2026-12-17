@@ -70,8 +70,9 @@ export function Navbar({ brand, links, actions, primaryAction, utility, variant 
       }}
     >
       {utility && (
-        <div className="hidden border-b border-border lg:block">
-          <Container className="flex min-h-control-sm items-center justify-between text-sm">
+        // The top strip is always the logo's navy (the .ink scope), whatever the header below it is doing.
+        <div className="ink hidden lg:block">
+          <Container className="flex min-h-control-sm items-center justify-between gap-6 text-sm">
             {utility}
           </Container>
         </div>
@@ -80,13 +81,13 @@ export function Navbar({ brand, links, actions, primaryAction, utility, variant 
         {brand}
 
         <nav aria-label={content.nav.primaryLabel} className="hidden lg:block">
-          <ul className="flex items-center gap-6">
+          <ul className="flex items-center gap-7">
             {links.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}
                   aria-current={isActive(pathname, link.href) ? "page" : undefined}
-                  className="relative whitespace-nowrap py-2 text-sm font-medium text-muted no-underline transition-colors duration-(--duration-fast) after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-primary after:transition-transform after:duration-(--duration-modal) after:ease-out-strong hover:text-foreground hover:after:scale-x-100 aria-[current=page]:text-foreground aria-[current=page]:after:scale-x-100"
+                  className="relative whitespace-nowrap py-2 text-xs font-semibold tracking-[0.16em] text-muted uppercase no-underline transition-colors duration-(--duration-fast) after:absolute after:-bottom-1 after:left-1/2 after:size-1.5 after:-translate-x-1/2 after:scale-0 after:rounded-full after:bg-accent after:transition-transform after:duration-(--duration-modal) after:ease-out-strong hover:text-foreground hover:after:scale-100 aria-[current=page]:text-foreground aria-[current=page]:after:scale-100"
                 >
                   {link.label}
                 </Link>
