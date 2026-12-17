@@ -1,0 +1,108 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { ApiError, toApiError, type ApiErrorCode } from "@/api/client";
+import { listPaymentOptions } from "@/api/payment-options";
+import { findOwnBooking, isPayable, startCheckoutPayment } from "@/api/payment-sessions";
+import { adminClient } from "@/api/server";
+import { PAYMENT_PLANS, QR_METHODS } from "@/lib/constants";
+import { offeredPlans, qrFallbackMethods } from "@/lib/payment-options";
+
+/**
+ * Starts paying for a booking request (called by payForBooking in src/api/bookings.ts), before or after
+ * staff check its documents.
+ *
+ * The customer pays the down payment (the rest later) or the full total (`plan`):
+ * - Normally on PayMongo's checkout page (card, GCash or Maya, picked there): this saves the checkout
+ *   and answers { status: "redirect", url }; the gateway sends the customer back to the pay page, and
+ *   its webhook (./webhook) records the payment.
+ * - The fallback, when PayMongo's page cannot be used: by scanning one of the company's own QR codes
+ *   (`qrMethod`, uploaded on Payment Options). The customer says they paid, which is saved for staff
+ *   to check by hand ("reported").
+ *
+ * Only the choices switched on in the admin's Payment Options are accepted. Recording uses the
+ * service-role key, which only this server has; the database re-checks the booking and the amounts.
+ */
+export const dynamic = "force-dynamic";
+
+const inputSchema = z.object({
+  reference: z.string().min(1),
+  email: z.string().min(1),
+  plan: z.enum(PAYMENT_PLANS),
+  /** The fallback: paid by scanning the company's QR code for this method. */
+  qrMethod: z.enum(QR_METHODS).optional(),
+  /** Paid by QR code: the reference number on the customer's receipt, if they gave one. */
+  manualReference: z.string().trim().max(100).optional(),
+});
+
+function fail(message: string, status: number, code: ApiErrorCode) {
+  return NextResponse.json({ error: { message, code } }, { status });
+}
+
+/**
+ * The address the customer is on (the browser's Origin header), so the gateway sends them back to the
+ * same one and the email this tab remembered still applies. Only when it names this server.
+ */
+function siteOrigin(request: NextRequest): string {
+  const origin = request.headers.get("origin");
+  try {
+    if (origin && new URL(origin).host === request.headers.get("host")) return origin;
+  } catch {
+    // Not a valid address: use the server's own.
+  }
+  return request.nextUrl.origin;
+}
+
+export async function POST(request: NextRequest) {
+  const parsed = inputSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return fail("Invalid payment request", 400, "invalid_input");
+  const input = parsed.data;
+  const supabase = adminClient();
+
+  // The booking must be the visitor's own (reference + email), unpaid and not overdue.
+  let booking;
+  try {
+    booking = await findOwnBooking(supabase, input.reference, input.email);
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return fail(error.message, error.status, error.code);
+  }
+  if (!isPayable(booking)) {
+    return booking.has_payment || (booking.status !== "pending" && booking.status !== "approved")
+      ? fail("This booking cannot be paid", 409, "not_payable")
+      : fail("The payment deadline has passed", 409, "payment_overdue");
+  }
+
+  // A down payment is saved as "pay_at_pickup": the rest is paid later.
+  const downPayment = input.plan === "down_payment";
+  const options = await listPaymentOptions(supabase);
+  if (!offeredPlans(options).includes(input.plan)) {
+    return fail("This payment option is not offered", 409, "method_unavailable");
+  }
+
+  if (input.qrMethod) {
+    if (!qrFallbackMethods(options).includes(input.qrMethod)) {
+      return fail("This payment method is not offered", 409, "method_unavailable");
+    }
+    const reported = await supabase.rpc("report_manual_payment", {
+      booking_id: booking.id,
+      method: downPayment ? "pay_at_pickup" : input.qrMethod,
+      down_payment_method: downPayment ? input.qrMethod : null,
+      provider_ref: input.manualReference || null,
+    });
+    if (reported.error) {
+      const error = toApiError(reported.error);
+      return fail(error.message, error.status, error.code);
+    }
+    return NextResponse.json({ status: "reported", booking: reported.data });
+  }
+
+  try {
+    const returnTo = `${siteOrigin(request)}/book/pay/${encodeURIComponent(booking.reference)}`;
+    const { checkoutUrl } = await startCheckoutPayment(supabase, booking, input.plan, returnTo);
+    return NextResponse.json({ status: "redirect", url: checkoutUrl });
+  } catch (error) {
+    if (error instanceof ApiError) return fail(error.message, error.status, error.code);
+    console.error("Could not start the checkout", { reference: booking.reference, error });
+    return fail("The payment page could not be opened", 502, "gateway_unavailable");
+  }
+}

@@ -1,0 +1,7 @@
+# Each project has its own .gitignore (frontend/.gitignore, backend/supabase/.gitignore).
+.DS_Store
+.env
+.env.local
+.env.*.local
+.vercel
+/.claude/

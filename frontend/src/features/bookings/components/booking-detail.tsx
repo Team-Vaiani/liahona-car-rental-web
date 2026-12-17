@@ -1,0 +1,623 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  Checkbox,
+  CardHeader,
+  CardTitle,
+  ChevronLeftIcon,
+  ConfirmModal,
+  EmptyState,
+  ErrorState,
+  FormField,
+  Modal,
+  Select,
+  Skeleton,
+  Textarea,
+} from "@/components/ui";
+import { content } from "@/content";
+import { useAuth } from "@/features/auth/hooks/use-auth";
+import { BookingSummary } from "@/features/booking/components/booking-summary";
+import { DocumentGallery } from "@/features/booking/components/document-gallery";
+import { summaryFromBooking } from "@/features/booking/summary";
+import { BOOKING_TRANSITIONS, isPaymentOverdue, paymentDeadline } from "@/lib/booking-status";
+import { ONLINE_PAYMENT_METHODS, type BookingStatus, type OnlinePaymentMethod } from "@/lib/constants";
+import { formatCurrency } from "@/lib/currency";
+import { formatDateTime } from "@/lib/dates";
+import { splitDownPayment } from "@/lib/pricing";
+import { useBookingMutations } from "../hooks/use-booking-mutations";
+import { useBooking } from "../hooks/use-bookings";
+import { BookingStatusBadge, PaymentStatusBadge } from "./booking-status-badge";
+
+const t = content.admin.bookings.detail;
+
+const DOCUMENT_BADGE = { pending: "warning", verified: "success", rejected: "danger" } as const;
+
+/**
+ * The common reasons as one-tap picks above a reason box. Picking one fills the box, where staff can still
+ * change it, or they type their own from the start.
+ */
+function QuickReasons({ reasons, onPick }: { reasons: readonly string[]; onPick: (reason: string) => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-medium text-muted">{t.quickReasonsLabel}</p>
+      <div className="flex flex-wrap gap-2">
+        {reasons.map((reason) => (
+          <Button
+            key={reason}
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-auto py-1.5 text-left whitespace-normal"
+            onClick={() => onPick(reason)}
+          >
+            {reason}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function BookingDetail({ id }: { id: string }) {
+  const router = useRouter();
+  const query = useBooking(id);
+  const { changeStatus, markPaid, markBookingPaid, reviewDocuments, refund, remove } = useBookingMutations();
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  /** "Mark as paid in full": how it was paid, while the dialog is open. */
+  const [paidWith, setPaidWith] = useState<OnlinePaymentMethod | null>(null);
+  const [confirmingDownPayment, setConfirmingDownPayment] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [showReasonError, setShowReasonError] = useState(false);
+  /** "Decline and refund": the dialog, the reason for the customer, and refunding by hand. */
+  const [refunding, setRefunding] = useState(false);
+  const [refundReason, setRefundReason] = useState("");
+  const [refundByHand, setRefundByHand] = useState(false);
+  const [showRefundReasonError, setShowRefundReasonError] = useState(false);
+  const { can } = useAuth();
+  // "Review bookings" opens this page; every action on it needs "Manage bookings".
+  const canManage = can("manage_bookings");
+
+  if (query.isError) return <ErrorState headingAs="h1" onRetry={() => query.refetch()} />;
+  if (query.isPending) {
+    return (
+      <div className="flex flex-col gap-4" aria-hidden="true">
+        <Skeleton className="h-10 w-1/3" />
+        <Skeleton className="h-64" />
+      </div>
+    );
+  }
+  if (!query.data) {
+    return (
+      <EmptyState
+        headingAs="h1"
+        title={content.admin.common.notFoundTitle}
+        description={content.admin.common.notFoundDescription}
+        action={
+          <Button asChild>
+            <Link href="/admin/bookings">{t.back}</Link>
+          </Button>
+        }
+      />
+    );
+  }
+
+  const details = query.data;
+  const { booking, customer, payment } = details;
+  // Back to the list the booking is in: car rentals, or tours and transfers.
+  const listHref = booking.trip ? "/admin/bookings?list=tours" : "/admin/bookings";
+  const actions = booking.trip ? t.tripActions : t.actions;
+  const documentsStatus = booking.documentsStatus ?? "pending";
+  // A request sent on the website (documentsStatus set) waits for staff to check it: its documents for a
+  // self-drive booking, the booking itself with a driver or for a trip (no documents).
+  const checked = booking.documents || booking.documentsStatus ? true : false;
+  const noDocuments = checked && !booking.documents;
+  const d = noDocuments ? { ...t.documents, ...t.bookingCheck } : t.documents;
+  // A checked booking is confirmed only when the customer pays, never with the status buttons.
+  const nextStatuses = BOOKING_TRANSITIONS[booking.status].filter((status) => !(checked && status === "confirmed"));
+  const deadline = paymentDeadline(booking);
+  const canReview = booking.status === "pending" && documentsStatus === "pending";
+  /** Waiting for payment: before or after the document check. */
+  const payable = booking.status === "pending" || booking.status === "approved";
+  // The customer paid by the company's QR code and is waiting for staff to check it.
+  const reported = payable && payment?.status === "processing" ? payment : null;
+  // Money that can be sent back: paid online or by hand, or reported by the customer.
+  const refundable =
+    (payable || booking.status === "confirmed") &&
+    payment !== null &&
+    (payment.status === "paid" || payment.status === "pending" || payment.status === "processing");
+  const refundAmount = payment
+    ? payment.status !== "paid" && payment.downPayment
+      ? payment.downPayment.amount
+      : payment.amount
+    : 0;
+  const refundMethod = payment ? content.enums.paymentMethod[payment.downPayment?.method ?? payment.method] : "";
+  // Money the customer paid that deleting the booking would not send back.
+  const unrefunded =
+    payment !== null &&
+    (payment.status === "paid" ||
+      payment.status === "processing" ||
+      (payment.status === "pending" && !!payment.downPayment));
+  // Only payments taken through PayMongo are refunded through it; the rest are refunded by hand.
+  const onlyByHand = !payment?.gateway;
+  const reportedWith: OnlinePaymentMethod | null = reported
+    ? reported.method === "pay_at_pickup"
+      ? (reported.downPayment?.method ?? null)
+      : reported.method
+    : null;
+
+  function reject() {
+    if (!reason.trim()) {
+      setShowReasonError(true);
+      return;
+    }
+    reviewDocuments.mutate(
+      { id: booking.id, decision: "rejected", reason },
+      {
+        onSuccess: () => {
+          setRejecting(false);
+          setReason("");
+        },
+      },
+    );
+  }
+
+  function submitRefund() {
+    if (!refundReason.trim()) {
+      setShowRefundReasonError(true);
+      return;
+    }
+    refund.mutate(
+      { id: booking.id, reason: refundReason.trim(), byHand: onlyByHand || refundByHand },
+      {
+        onSuccess: () => {
+          setRefunding(false);
+          setRefundReason("");
+          setRefundByHand(false);
+        },
+      },
+    );
+  }
+
+  function move(status: BookingStatus) {
+    if (status === "cancelled") setConfirmingCancel(true);
+    else changeStatus.mutate({ id: booking.id, status });
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Button asChild variant="link" className="self-start">
+        <Link href={listHref} className="inline-flex items-center gap-1">
+          <ChevronLeftIcon className="size-4" aria-hidden="true" />
+          {booking.trip ? t.backTours : t.back}
+        </Link>
+      </Button>
+
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-mono">{booking.reference}</h1>
+          <p className="flex flex-wrap items-center gap-2 text-muted">
+            <BookingStatusBadge status={booking.status} />
+            {t.booked} {formatDateTime(booking.createdAt)}
+          </p>
+        </div>
+        {can("delete_bookings") && (
+          <Button variant="outline" className="self-start" onClick={() => setConfirmingDelete(true)}>
+            {t.delete.button}
+          </Button>
+        )}
+      </div>
+      {!canManage && <Alert variant="info">{t.readOnly}</Alert>}
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+          {checked && (
+            <Card as="section" aria-labelledby="documents-heading">
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle as="h2" id="documents-heading" className="text-xl">
+                    {d.title}
+                  </CardTitle>
+                  <Badge variant={DOCUMENT_BADGE[documentsStatus]}>{d.status[documentsStatus]}</Badge>
+                </div>
+                {documentsStatus !== "verified" && <p className="text-sm text-muted">{d.description}</p>}
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                {booking.documents && <DocumentGallery documents={booking.documents} />}
+                {documentsStatus === "rejected" && (
+                  <div className="flex flex-col gap-1 rounded-md bg-surface-muted p-4 text-sm">
+                    <p className="font-medium">{t.documents.rejectedReason}</p>
+                    <p className="whitespace-pre-wrap">{booking.rejectionReason}</p>
+                    <p className="text-muted">{t.documents.waitingForPhotos}</p>
+                  </div>
+                )}
+                {canReview && canManage && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      loading={reviewDocuments.isPending && reviewDocuments.variables?.decision === "verified"}
+                      disabled={reviewDocuments.isPending}
+                      onClick={() => reviewDocuments.mutate({ id: booking.id, decision: "verified" })}
+                    >
+                      {d.approve}
+                    </Button>
+                    {/* No photos to reject: a booking without documents is declined (and refunded) instead. */}
+                    {!noDocuments && (
+                      <Button variant="outline" disabled={reviewDocuments.isPending} onClick={() => setRejecting(true)}>
+                        {t.documents.reject}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          <BookingSummary data={summaryFromBooking(details)} pins />
+          <p className="text-sm text-muted">{t.priceNote}</p>
+
+          <Card as="section" aria-labelledby="notes-heading">
+            <CardHeader>
+              <CardTitle as="h2" id="notes-heading" className="text-xl">
+                {t.notes}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="whitespace-pre-wrap">{booking.notes || t.noNotes}</CardContent>
+          </Card>
+        </div>
+
+        <aside aria-label={t.nextStep} className="flex min-w-0 flex-col gap-6 lg:col-span-1">
+          <Card as="section" aria-labelledby="status-heading">
+            <CardHeader>
+              <CardTitle as="h2" id="status-heading" className="text-xl">
+                {t.status}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <p>
+                <BookingStatusBadge status={booking.status} />
+              </p>
+              {checked &&
+                booking.status === "pending" &&
+                payment !== null &&
+                !reported &&
+                documentsStatus === "pending" && <p className="text-sm text-muted">{d.paidCheckFirst}</p>}
+              {payable &&
+                (reported ? (
+                  <p className="text-sm font-medium">
+                    {reported.method === "pay_at_pickup"
+                      ? t.markPaidInFull.reportedDownPayment(content.enums.paymentMethod[reportedWith ?? "gcash"])
+                      : t.markPaidInFull.reported(content.enums.paymentMethod[reportedWith ?? "gcash"])}
+                  </p>
+                ) : (
+                  payment === null && (
+                    <div className="flex flex-col gap-2 text-sm">
+                      <p className="text-muted">
+                        {booking.status === "pending" ? d.unpaid : t.documents.awaitingPayment}
+                      </p>
+                      {deadline && <p className="font-medium">{t.documents.payBy(formatDateTime(deadline))}</p>}
+                      {isPaymentOverdue(booking) && <p className="font-medium text-danger">{t.documents.overdue}</p>}
+                      <p className="min-w-0">
+                        <span className="block text-muted">{t.documents.payLink}</span>
+                        <Link
+                          href={`/book/pay/${booking.reference}`}
+                          className="font-mono wrap-anywhere text-link underline underline-offset-4"
+                        >
+                          /book/pay/{booking.reference}
+                        </Link>
+                      </p>
+                    </div>
+                  )
+                ))}
+              {canManage && payable && (payment === null || reported) && (
+                <div className="flex flex-col gap-2">
+                  <Button disabled={markBookingPaid.isPending} onClick={() => setPaidWith(reportedWith ?? "gcash")}>
+                    {t.markPaidInFull.button}
+                  </Button>
+                  {reported?.method === "pay_at_pickup" && (
+                    <Button
+                      variant="outline"
+                      disabled={markBookingPaid.isPending}
+                      onClick={() => setConfirmingDownPayment(true)}
+                    >
+                      {t.markPaidInFull.downPaymentButton}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {canManage && refundable && (
+                <Button variant="danger" onClick={() => setRefunding(true)}>
+                  {booking.status === "confirmed" ? t.refund.cancelButton : t.refund.declineButton}
+                </Button>
+              )}
+              {booking.cancellation && (
+                <div className="flex flex-col gap-1 rounded-md bg-surface-muted p-3 text-sm">
+                  <p className="font-medium">{t.cancelledByCustomer}</p>
+                  <p className="text-muted">{formatDateTime(booking.cancellation.at)}</p>
+                  <p>
+                    <span className="text-muted">{t.cancellationReason}: </span>
+                    <span className="whitespace-pre-wrap">{booking.cancellation.reason}</span>
+                  </p>
+                </div>
+              )}
+              {nextStatuses.length === 0 ? (
+                <p className="text-sm text-muted">{t.finalStatus}</p>
+              ) : (
+                canManage && (
+                <div className="flex flex-col gap-2">
+                  {nextStatuses.map((status) => (
+                    <Button
+                      key={status}
+                      variant={status === "cancelled" ? "outline" : "primary"}
+                      loading={changeStatus.isPending && changeStatus.variables?.status === status}
+                      disabled={changeStatus.isPending}
+                      onClick={() => move(status)}
+                    >
+                      {actions[status]}
+                    </Button>
+                  ))}
+                </div>
+                )
+              )}
+            </CardContent>
+          </Card>
+
+          {payment && (
+            <Card as="section" aria-labelledby="payment-heading">
+              <CardHeader>
+                <CardTitle as="h2" id="payment-heading" className="text-xl">
+                  {t.payment}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                <dl className="flex flex-col gap-2">
+                  <div>
+                    <dt className="text-sm text-muted">{t.method}</dt>
+                    <dd className="font-medium">{content.enums.paymentMethod[payment.method]}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm text-muted">{t.amount}</dt>
+                    <dd className="font-medium">{formatCurrency(payment.amount)}</dd>
+                  </div>
+                  {payment.downPayment && (
+                    <>
+                      <div>
+                        <dt className="text-sm text-muted">
+                          {payment.status === "processing"
+                            ? t.downPaymentReported(content.enums.paymentMethod[payment.downPayment.method])
+                            : t.downPayment(content.enums.paymentMethod[payment.downPayment.method])}
+                        </dt>
+                        <dd className="font-medium">{formatCurrency(payment.downPayment.amount)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-sm text-muted">{t.balance}</dt>
+                        <dd className="font-medium">{formatCurrency(payment.amount - payment.downPayment.amount)}</dd>
+                      </div>
+                    </>
+                  )}
+                  <div>
+                    <dt className="text-sm text-muted">{t.status}</dt>
+                    <dd>
+                      <PaymentStatusBadge status={payment.status} />
+                    </dd>
+                  </div>
+                  {payment.providerRef && (
+                    <div className="min-w-0">
+                      <dt className="text-sm text-muted">{t.providerRef}</dt>
+                      <dd className="font-mono text-sm wrap-anywhere">{payment.providerRef}</dd>
+                    </div>
+                  )}
+                  {payment.refund && (
+                    <div className="min-w-0">
+                      <dt className="text-sm text-muted">
+                        {t.refunded(formatCurrency(payment.refund.amount), formatDateTime(payment.refund.at))}
+                      </dt>
+                      <dd className="font-mono text-sm wrap-anywhere">
+                        {payment.refund.ref ? `${t.refundRef}: ${payment.refund.ref}` : t.refundedByHand}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                {canManage && payment.status === "pending" && booking.status !== "cancelled" && (
+                  <Button variant="outline" loading={markPaid.isPending} onClick={() => markPaid.mutate(booking.id)}>
+                    {t.markPaid}
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card as="section" aria-labelledby="customer-heading">
+            <CardHeader>
+              <CardTitle as="h2" id="customer-heading" className="text-xl">
+                {t.customer}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2">
+              <p className="font-medium">{customer.name}</p>
+              {can("view_customers") && (
+                <Button asChild variant="link" size="sm" className="self-start">
+                  <Link href={`/admin/customers/${customer.id}`}>{t.viewCustomer}</Link>
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+
+      <Modal
+        open={rejecting}
+        onOpenChange={(open) => {
+          setRejecting(open);
+          setShowReasonError(false);
+        }}
+        title={t.documents.rejectTitle}
+        description={t.documents.rejectDescription}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setRejecting(false)}>
+              {t.documents.keep}
+            </Button>
+            <Button variant="danger" loading={reviewDocuments.isPending} onClick={reject}>
+              {t.documents.rejectConfirm}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <QuickReasons reasons={t.quickReasons.documents} onPick={(picked) => setReason(picked)} />
+          <FormField
+            label={t.documents.reasonLabel}
+            required
+            hint={t.documents.reasonHint}
+            error={showReasonError && !reason.trim() ? t.documents.reasonRequired : undefined}
+          >
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
+          </FormField>
+        </div>
+      </Modal>
+
+      <Modal
+        open={paidWith !== null}
+        onOpenChange={(open) => !open && setPaidWith(null)}
+        title={t.markPaidInFull.title(booking.reference)}
+        description={t.markPaidInFull.description(formatCurrency(booking.total))}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setPaidWith(null)}>
+              {content.admin.common.cancel}
+            </Button>
+            <Button
+              loading={markBookingPaid.isPending}
+              onClick={() =>
+                markBookingPaid.mutate(
+                  { id: booking.id, method: paidWith, downPaymentOnly: false },
+                  { onSettled: () => setPaidWith(null) },
+                )
+              }
+            >
+              {t.markPaidInFull.confirm}
+            </Button>
+          </>
+        }
+      >
+        <FormField label={t.markPaidInFull.methodLabel}>
+          <Select value={paidWith ?? ""} onChange={(e) => setPaidWith(e.target.value as OnlinePaymentMethod)}>
+            {ONLINE_PAYMENT_METHODS.map((method) => (
+              <option key={method} value={method}>
+                {content.enums.paymentMethod[method]}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+      </Modal>
+
+      <ConfirmModal
+        open={confirmingDownPayment}
+        onOpenChange={setConfirmingDownPayment}
+        title={t.markPaidInFull.downPaymentTitle}
+        description={t.markPaidInFull.downPaymentDescription(
+          formatCurrency(splitDownPayment(booking.total).downPayment),
+          formatCurrency(splitDownPayment(booking.total).balance),
+        )}
+        confirmLabel={t.markPaidInFull.downPaymentConfirm}
+        cancelLabel={content.admin.common.cancel}
+        variant="default"
+        loading={markBookingPaid.isPending}
+        onConfirm={() =>
+          markBookingPaid.mutate(
+            { id: booking.id, method: null, downPaymentOnly: true },
+            { onSettled: () => setConfirmingDownPayment(false) },
+          )
+        }
+      />
+
+      <Modal
+        open={refunding}
+        onOpenChange={(open) => {
+          setRefunding(open);
+          setShowRefundReasonError(false);
+          if (!open) refund.reset();
+        }}
+        title={t.refund.title(booking.reference)}
+        description={
+          onlyByHand || refundByHand
+            ? t.refund.descriptionByHand(formatCurrency(refundAmount), refundMethod)
+            : t.refund.description(formatCurrency(refundAmount), refundMethod)
+        }
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setRefunding(false)}>
+              {t.refund.keep}
+            </Button>
+            <Button variant="danger" loading={refund.isPending} onClick={submitRefund}>
+              {onlyByHand || refundByHand ? t.refund.confirmByHand : t.refund.confirm}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <QuickReasons reasons={t.quickReasons.decline} onPick={(picked) => setRefundReason(picked)} />
+          <FormField
+            label={t.refund.reasonLabel}
+            required
+            hint={t.refund.reasonHint}
+            error={showRefundReasonError && !refundReason.trim() ? t.refund.reasonRequired : undefined}
+          >
+            <Textarea value={refundReason} onChange={(e) => setRefundReason(e.target.value)} />
+          </FormField>
+          {!onlyByHand && (
+            <Checkbox
+              label={t.refund.byHandOption}
+              checked={refundByHand}
+              onChange={(e) => setRefundByHand(e.target.checked)}
+            />
+          )}
+          {refund.isError && (
+            <Alert variant="danger" title={t.refund.failed(refund.error.message)}>
+              {t.refund.failedHint}
+            </Alert>
+          )}
+        </div>
+      </Modal>
+
+      <ConfirmModal
+        open={confirmingCancel}
+        onOpenChange={setConfirmingCancel}
+        title={t.cancelTitle}
+        description={t.cancelDescription}
+        confirmLabel={t.cancelConfirm}
+        cancelLabel={t.keep}
+        loading={changeStatus.isPending}
+        onConfirm={() =>
+          changeStatus.mutate({ id: booking.id, status: "cancelled" }, { onSettled: () => setConfirmingCancel(false) })
+        }
+      />
+
+      <ConfirmModal
+        open={confirmingDelete}
+        onOpenChange={setConfirmingDelete}
+        title={t.delete.title(booking.reference)}
+        description={unrefunded ? `${t.delete.description} ${t.delete.paidWarning}` : t.delete.description}
+        confirmLabel={t.delete.confirm}
+        cancelLabel={t.keep}
+        loading={remove.isPending}
+        onConfirm={() =>
+          remove.mutate(booking.id, {
+            onSuccess: () => router.replace(listHref),
+            onSettled: () => setConfirmingDelete(false),
+          })
+        }
+      />
+    </div>
+  );
+}
