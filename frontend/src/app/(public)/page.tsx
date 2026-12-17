@@ -1,0 +1,128 @@
+import type { Metadata } from "next";
+import { getSiteContent } from "@/api/site-content-cache";
+import { listTours } from "@/api/tours";
+import { listFeaturedVehicles } from "@/api/vehicles";
+import { listVlogs } from "@/api/vlogs";
+import { CtaBanner } from "@/components/sections/cta-banner";
+import { HowItWorks } from "@/components/sections/how-it-works";
+import { LatestVlog } from "@/components/sections/latest-vlog";
+import { RentalsShowcase } from "@/components/sections/rentals-showcase";
+import { JsonLd } from "@/components/seo/json-ld";
+import { ArrowLink, Band, Container, HeroBackdrop, Section, SectionBackdrop } from "@/components/ui";
+import { content } from "@/content";
+import { PublicReviews } from "@/features/reviews/components/public-reviews";
+import { ToursCarousel } from "@/features/tours/components/tours-carousel";
+import { FeaturedVehicles } from "@/features/vehicles/components/featured-vehicles";
+import { QuickSearch } from "@/features/search/quick-search";
+import { plainText } from "@/lib/rich-text";
+import { shareImage } from "@/lib/seo";
+import { contactPhone } from "@/lib/site-content";
+import { businessSchema } from "@/lib/structured-data";
+
+export const metadata: Metadata = {
+  title: { absolute: content.seo.defaultTitle },
+  description: content.home.meta.description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: content.site.name,
+    locale: content.seo.locale,
+    title: content.seo.defaultTitle,
+    description: content.home.meta.description,
+    url: "/",
+    images: [shareImage],
+  },
+};
+
+export default async function HomePage() {
+  const t = content.home;
+  // Loaded on the server so the page arrives complete for search engines.
+  const [featured, site, tours, vlogs] = await Promise.all([
+    listFeaturedVehicles(),
+    getSiteContent(),
+    listTours(),
+    listVlogs(),
+  ]);
+
+  return (
+    <>
+      <JsonLd
+        data={businessSchema({
+          phone: contactPhone(site),
+          description: plainText(site.general.tagline),
+          address: plainText(site.contact.address),
+        })}
+      />
+
+      {/*
+        Hero: the headline and the booking bar are the hero, over a backdrop photo; the search is what people came for,
+        so it is the one raised object, full width, hanging over into the band below so the hero hands off
+        to the vehicles instead of just ending. Wide screens set the subtitle opposite the headline's last line.
+      */}
+      <section
+        id="search"
+        className="relative scroll-mt-24 pt-10 md:pt-16 lg:pt-20"
+        aria-labelledby="hero-heading"
+      >
+        {/*
+          The banner photo, shown as supplied: from under the header to just past the booking bar's foot.
+          Stacking (no isolate here on purpose): photo at the back, then the band's rising tint, then the
+          booking bar (z-10), so the tint never washes over the bar where the two overlap.
+        */}
+        <HeroBackdrop asset="backdrop" unoptimized className="hero-backdrop-as-is -bottom-24 md:-bottom-28" />
+        <Container>
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-baseline-last lg:gap-12">
+            <h1 id="hero-heading" className="photo-text text-display lg:col-span-7">
+              {t.hero.title}
+            </h1>
+            {/*
+              Opposite the headline: a teaser of the transfers and tours, set as type under a ledger rule that
+              runs out to the booking bar's right edge. Wide screens sit its last line on the headline's last
+              baseline (grid last-baseline alignment). min-w-0 keeps the slide row from widening the grid.
+            */}
+            <div className="ledger min-w-0 lg:col-span-5 lg:justify-self-end lg:w-full lg:max-w-sm">
+              <div className="pt-4 lg:pt-5">
+                <ToursCarousel tours={tours} />
+              </div>
+            </div>
+          </div>
+          <div className="relative z-10 mt-8 -mb-16 md:mt-10 md:-mb-20 lg:mt-14">
+            <QuickSearch />
+          </div>
+        </Container>
+      </section>
+
+      <Band variant="continuous">
+        {/*
+          The featured vehicles sit on a street at sunset: the photo rises out of the band under the booking bar,
+          is quiet behind the heading, clear behind the cards, and fades out before How It Works.
+          `isolate` keeps it above the band's tint.
+        */}
+        <div className="relative isolate">
+          <SectionBackdrop asset="featuredBackdrop" />
+          <Section aria-labelledby="featured-heading" className="pt-28 md:pt-36">
+            <div className="mb-8 flex flex-col gap-2 md:mb-10 md:flex-row md:items-end md:justify-between md:gap-6">
+              <div className="flex flex-col gap-1">
+                <h2 id="featured-heading">{t.featured.title}</h2>
+                <p className="text-muted">{t.featured.description}</p>
+              </div>
+              <ArrowLink href="/vehicles" className="self-start md:self-auto">
+                {t.featured.viewAll}
+              </ArrowLink>
+            </div>
+            <FeaturedVehicles initialData={featured} />
+          </Section>
+        </div>
+
+        <HowItWorks title={t.howItWorks.title} steps={t.howItWorks.steps} />
+        <RentalsShowcase section="tours" />
+        <RentalsShowcase section="renters" />
+        <LatestVlog vlog={vlogs[0]} />
+      </Band>
+
+      <PublicReviews />
+
+      <CtaBanner title={t.cta.title} buttonLabel={content.nav.bookCta.label} href={content.nav.bookCta.href} />
+    </>
+  );
+}
