@@ -1,3 +1,4 @@
+import type { ImageAsset } from "@/assets/config";
 import type { VehicleCategory } from "@/lib/constants";
 import type { Vehicle } from "@/types";
 
@@ -6,8 +7,29 @@ import type { Vehicle } from "@/types";
  * staff edit the same list in Admin → Website editor → Vehicles (the vehicles table).
  *
  * One entry per CAR, each with its own card and page. PLACEHOLDER fleet and rates, carried over from the reference
- * system: replace them with Liahona's own cars, rates and photos (Admin → Website editor → Vehicles).
+ * system: replace them with Liahona's own cars and rates (Admin → Website editor → Vehicles).
+ *
+ * Photos: white-background shots of each model, framed so every car has the same size and floor line, with the
+ * number plate showing the Liahona logo: public/images/vehicles/photos/<type>-<model>.webp. The motorcycles have
+ * no model photos yet, so they keep their studio cutout (public/images/vehicles/<slug>-front.webp), drawn on the
+ * shared vehicle stage. Swap in photos of Liahona's own units when they are ready.
  */
+
+function modelPhoto(file: string, name: string): ImageAsset {
+  return {
+    src: `/images/vehicles/photos/${file}.webp`,
+    alt: `${name}, front corner view`,
+    label: `${name} photo`,
+    ratio: "photo",
+    original: true,
+    width: 1600,
+    height: 1200,
+  };
+}
+
+function cutout(slug: string, name: string): ImageAsset {
+  return { src: `/images/vehicles/${slug}-front.webp`, alt: `${name}, front corner view`, label: `${name} photo`, ratio: "photo" };
+}
 
 interface Seed {
   slug: string;
@@ -16,29 +38,31 @@ interface Seed {
   seats?: number;
   pricePerDay: number;
   featured?: boolean;
+  /** The photo's file under public/images/vehicles/photos/, without ".webp". */
+  photo?: string;
 }
 
 /** In the order shown to customers. Rates and seats are the ones each car's type had; staff change them per car. */
 const cars: Seed[] = [
-  { slug: "toyota-fortuner", name: "Toyota Fortuner", category: "suv", seats: 8, pricePerDay: 4000, featured: true },
-  { slug: "mitsubishi-montero", name: "Mitsubishi Montero", category: "suv", seats: 8, pricePerDay: 4000 },
-  { slug: "ford-everest", name: "Ford Everest", category: "suv", seats: 8, pricePerDay: 4000 },
-  { slug: "toyota-avanza", name: "Toyota Avanza", category: "mpv", seats: 8, pricePerDay: 2600, featured: true },
-  { slug: "suzuki-ertiga", name: "Suzuki Ertiga", category: "mpv", seats: 8, pricePerDay: 2600 },
-  { slug: "mitsubishi-xpander", name: "Mitsubishi Xpander", category: "mpv", seats: 8, pricePerDay: 2600 },
-  { slug: "hyundai-stargazer", name: "Hyundai Stargazer", category: "mpv", seats: 8, pricePerDay: 2600 },
-  { slug: "toyota-innova", name: "Toyota Innova", category: "mpv", seats: 8, pricePerDay: 2600 },
-  { slug: "toyota-vios", name: "Toyota Vios", category: "sedan", seats: 5, pricePerDay: 1800, featured: true },
-  { slug: "mitsubishi-mirage", name: "Mitsubishi Mirage", category: "sedan", seats: 5, pricePerDay: 1800 },
-  { slug: "suzuki-dzire", name: "Suzuki Dzire", category: "sedan", seats: 5, pricePerDay: 1800 },
-  { slug: "toyota-ativ", name: "Toyota Ativ", category: "sedan", seats: 5, pricePerDay: 1800 },
-  { slug: "toyota-wigo", name: "Toyota Wigo", category: "hatchback", seats: 5, pricePerDay: 1600 },
-  { slug: "kia-picanto", name: "Kia Picanto", category: "hatchback", seats: 5, pricePerDay: 1600 },
-  { slug: "toyota-commuter-deluxe", name: "Toyota Commuter Deluxe", category: "van", seats: 15, pricePerDay: 4500, featured: true },
-  { slug: "toyota-hiace-grandia", name: "Toyota HiAce Grandia", category: "van", seats: 15, pricePerDay: 4500 },
-  { slug: "nissan-nv350", name: "Nissan NV350", category: "van", seats: 15, pricePerDay: 4500 },
-  { slug: "toyota-hilux", name: "Toyota Hilux", category: "pickup", seats: 5, pricePerDay: 3500 },
-  { slug: "nissan-navara", name: "Nissan Navara", category: "pickup", seats: 5, pricePerDay: 3500 },
+  { slug: "toyota-fortuner", name: "Toyota Fortuner", category: "suv", seats: 8, pricePerDay: 4000, featured: true, photo: "suv-toyota-fortuner" },
+  { slug: "mitsubishi-montero", name: "Mitsubishi Montero", category: "suv", seats: 8, pricePerDay: 4000, photo: "suv-mitsubishi-montero" },
+  { slug: "ford-everest", name: "Ford Everest", category: "suv", seats: 8, pricePerDay: 4000, photo: "suv-ford-everest" },
+  { slug: "toyota-avanza", name: "Toyota Avanza", category: "mpv", seats: 8, pricePerDay: 2600, featured: true, photo: "mpv-toyota-avanza" },
+  { slug: "suzuki-ertiga", name: "Suzuki Ertiga", category: "mpv", seats: 8, pricePerDay: 2600, photo: "mpv-suzuki-ertiga" },
+  { slug: "mitsubishi-xpander", name: "Mitsubishi Xpander", category: "mpv", seats: 8, pricePerDay: 2600, photo: "mpv-mitsubishi-xpander" },
+  { slug: "hyundai-stargazer", name: "Hyundai Stargazer", category: "mpv", seats: 8, pricePerDay: 2600, photo: "mpv-hyundai-stargazer" },
+  { slug: "toyota-innova", name: "Toyota Innova", category: "mpv", seats: 8, pricePerDay: 2600, photo: "mpv-toyota-innova" },
+  { slug: "toyota-vios", name: "Toyota Vios", category: "sedan", seats: 5, pricePerDay: 1800, featured: true, photo: "sedan-toyota-vios" },
+  { slug: "mitsubishi-mirage", name: "Mitsubishi Mirage", category: "sedan", seats: 5, pricePerDay: 1800, photo: "sedan-mitsubishi-mirage" },
+  { slug: "suzuki-dzire", name: "Suzuki Dzire", category: "sedan", seats: 5, pricePerDay: 1800, photo: "sedan-suzuki-dzire" },
+  { slug: "toyota-ativ", name: "Toyota Ativ", category: "sedan", seats: 5, pricePerDay: 1800, photo: "sedan-toyota-ativ" },
+  { slug: "toyota-wigo", name: "Toyota Wigo", category: "hatchback", seats: 5, pricePerDay: 1600, photo: "hatchback-toyota-wigo" },
+  { slug: "kia-picanto", name: "Kia Picanto", category: "hatchback", seats: 5, pricePerDay: 1600, photo: "hatchback-kia-picanto" },
+  { slug: "toyota-commuter-deluxe", name: "Toyota Commuter Deluxe", category: "van", seats: 15, pricePerDay: 4500, featured: true, photo: "van-toyota-commuter-deluxe" },
+  { slug: "toyota-hiace-grandia", name: "Toyota HiAce Grandia", category: "van", seats: 15, pricePerDay: 4500, photo: "van-toyota-hiace-grandia" },
+  { slug: "nissan-nv350", name: "Nissan NV350", category: "van", seats: 15, pricePerDay: 4500, photo: "van-nissan-nv350" },
+  { slug: "toyota-hilux", name: "Toyota Hilux", category: "pickup", seats: 5, pricePerDay: 3500, photo: "pickup-toyota-hilux" },
+  { slug: "nissan-navara", name: "Nissan Navara", category: "pickup", seats: 5, pricePerDay: 3500, photo: "pickup-nissan-navara" },
   { slug: "125cc", name: "Motorcycle (125cc and below)", category: "125cc", pricePerDay: 550 },
   { slug: "150cc", name: "Motorcycle (150cc–160cc)", category: "150cc", pricePerDay: 700 },
 ];
@@ -54,8 +78,7 @@ export const fallbackVehicles: Vehicle[] = cars.map((car, i) => ({
   status: "available",
   featured: car.featured ?? false,
   featuredPosition: 0,
-  // No photos yet: the cards show the empty photo frame until staff upload Liahona's own (Website editor → Vehicles).
-  images: [],
+  images: [car.photo ? modelPhoto(car.photo, car.name) : cutout(car.slug, car.name)],
   tagIds: [],
   tags: [],
 }));
