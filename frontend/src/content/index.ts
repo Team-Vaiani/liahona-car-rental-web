@@ -16,8 +16,9 @@ export const content = {
     name: "Liahona Tours & Car Rental",
     tagline: "Your guide to the roads of Palawan",
     description: "Rent a car or van in Puerto Princesa and across Palawan, or plan a personalized tour. Book online at daily rates in PHP.",
-    // PLACEHOLDER: replace with Liahona's real number (also used by Viber and WhatsApp below).
-    contactPhone: "0917 000 0000",
+    /** Both mobile numbers, split on "/" wherever they become tap-to-call links (see phoneNumbers). */
+    contactPhone: "0907 807 5876 / 0961 891 8598",
+    email: "liahonatoursandcarrental@gmail.com",
   },
 
   seo: {
@@ -46,13 +47,14 @@ export const content = {
     skipToContent: "Skip to main content",
   },
 
-  /** PLACEHOLDER links: replace with Liahona's own pages before going live. */
+  /** Liahona's pages ("Liahona Tours & Car Rental" on each). Viber and WhatsApp use the first number above. */
   socials: [
-    { label: "Facebook", href: "https://www.facebook.com/" },
-    { label: "Instagram", href: "https://www.instagram.com/" },
-    // The phone above in international format (+63, without the leading 0).
-    { label: "Viber", href: "viber://chat?number=%2B639170000000" },
-    { label: "WhatsApp", href: "https://wa.me/639170000000" },
+    { label: "Facebook", href: "https://www.facebook.com/share/1CpsicR2Tw/" },
+    { label: "Instagram", href: "https://www.instagram.com/liahonatourscarrental" },
+    { label: "TikTok", href: "https://www.tiktok.com/@liahonatourandcarrental" },
+    // The first phone number in international format (+63, without the leading 0).
+    { label: "Viber", href: "viber://chat?number=%2B639078075876" },
+    { label: "WhatsApp", href: "https://wa.me/639078075876" },
   ],
 
   footer: {
@@ -77,7 +79,8 @@ export const content = {
         ],
       },
     ],
-    phoneLabel: "Call Us ", // the space keeps search engines from reading "Call Us0917…"
+    phoneLabel: "Call Us ", // the space keeps search engines from reading "Call Us0907…"
+    emailLabel: "Email Us",
     /** The header's navy top strip (wide screens). */
     topBar: { place: "Puerto Princesa · Palawan", delivery: "Delivery to Your Hotel or the Airport", call: "Call or Text" },
     socialsTitle: "Follow or Message Us",
@@ -664,8 +667,13 @@ export const content = {
     },
     team: {
       title: "Meet the Team",
-      // PLACEHOLDER: add Liahona's team (name and role); staff can also add them with photos in Website editor → About.
-      members: [] as { name: string; role: string }[],
+      // Staff can add photos (and change the list) in Website editor → About. Until then each shows a monogram.
+      members: [
+        { name: "Megan", role: "Chief Executive Officer" },
+        { name: "Allen", role: "Chief Financial Officer" },
+        { name: "Peter", role: "Chief Marketing Officer" },
+        { name: "Erika", role: "Chief Operating Officer" },
+      ] as { name: string; role: string }[],
     },
     cta: { title: "Questions Before You Book?", button: "Contact Us" },
   },
@@ -1202,6 +1210,7 @@ export const content = {
     details: {
       title: "Contact Details",
       phone: "Phone",
+      email: "Email",
       address: "Address",
       hours: "Opening Hours",
       // PLACEHOLDER: replace with Liahona's office address.
@@ -1218,7 +1227,7 @@ export const content = {
       phoneHint: "For example 0917 123 4567 or +63 917 123 4567",
       vehicle: "Vehicle You Are Interested In (optional)",
       vehicleNone: "No Preference",
-      vehiclesLoading: "Loading ehicles…",
+      vehiclesLoading: "Loading Vehicles…",
       message: "Message",
       consent: "I agree to be contacted about my inquiry",
       submit: "Send Message",

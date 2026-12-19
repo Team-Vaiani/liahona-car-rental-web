@@ -12,6 +12,7 @@ export async function SiteFooter() {
       brand={<Logo brand={brandLogo(site.general)} />}
       description={<RichText html={site.general.tagline} className="gap-2" />}
       phone={{ label: content.footer.phoneLabel, number: site.general.phone }}
+      email={{ label: content.footer.emailLabel, address: content.site.email }}
       columns={content.footer.columns}
       socials={<SocialLinks links={content.socials} />}
       socialsTitle={content.footer.socialsTitle}

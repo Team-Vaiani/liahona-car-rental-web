@@ -1,3 +1,4 @@
+import { content } from "@/content";
 import type { RenderedEmail } from "@/emails";
 
 /**
@@ -21,10 +22,12 @@ export function emailTransport(): EmailTransport {
 
 /** Where your team's notifications go (new requests, cancellations, contact-form messages). */
 export function staffInbox(): string {
-  return process.env.EMAIL_STAFF_INBOX || "bookings@example.com";
+  return process.env.EMAIL_STAFF_INBOX || content.site.email;
 }
 
-const sender = () => process.env.EMAIL_FROM || "Ela's Car Rental <bookings@example.com>";
+// The sending address must be on a domain verified with the email service (a Gmail address cannot send),
+// so it only has a stand-in here; replies go to Liahona's inbox (EMAIL_REPLY_TO, or the site's email).
+const sender = () => process.env.EMAIL_FROM || `${content.site.name} <bookings@example.com>`;
 
 export interface SendEmailInput {
   to: string;
@@ -39,7 +42,7 @@ export interface SendEmailInput {
 /** Sends the email. Returns the email service's id for it; throws if it could not be sent. */
 export async function sendEmail({ to, email, idempotencyKey }: SendEmailInput): Promise<string> {
   const transport = emailTransport();
-  const replyTo = process.env.EMAIL_REPLY_TO || undefined;
+  const replyTo = process.env.EMAIL_REPLY_TO || content.site.email;
 
   if (transport === "resend") {
     const key = process.env.RESEND_API_KEY;

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { phoneHref, phoneNumbers } from "@/lib/site-content";
 import { Container } from "./layout";
 
 export interface FooterColumn {
@@ -21,6 +22,8 @@ export interface FooterProps {
   description?: ReactNode;
   /** Phone number, shown large as a tap-to-call link: the first thing in the footer. */
   phone?: { label: string; number: string };
+  /** An email address, shown under the phone as a mailto: link. */
+  email?: { label: string; address: string };
   columns: readonly FooterColumn[];
   /** Social links block, already rendered (e.g. <SocialLinks />). Sits under the phone number. */
   socials?: ReactNode;
@@ -37,6 +40,7 @@ export function Footer({
   brand,
   description,
   phone,
+  email,
   columns,
   socials,
   socialsTitle,
@@ -52,11 +56,23 @@ export function Footer({
           {phone && (
             <p className="flex flex-col gap-1">
               <span className="text-sm text-muted">{phone.label}</span>
-              <a
-                href={`tel:${phone.number.replace(/[^+\d]/g, "")}`}
-                className="font-heading text-3xl font-bold tracking-tight text-foreground no-underline tabular-nums underline-offset-4 hover:underline"
-              >
-                {phone.number}
+              {/* Several numbers ("0907 … / 0961 …") each get their own tap-to-call link, one per line. */}
+              {phoneNumbers(phone.number).map((number) => (
+                <a
+                  key={number}
+                  href={phoneHref(number)}
+                  className="font-heading text-3xl font-bold tracking-tight text-foreground no-underline tabular-nums underline-offset-4 hover:underline"
+                >
+                  {number}
+                </a>
+              ))}
+            </p>
+          )}
+          {email && (
+            <p className="flex flex-col gap-1">
+              <span className="text-sm text-muted">{email.label}</span>
+              <a href={`mailto:${email.address}`} className="break-all text-foreground underline-offset-4 hover:underline">
+                {email.address}
               </a>
             </p>
           )}

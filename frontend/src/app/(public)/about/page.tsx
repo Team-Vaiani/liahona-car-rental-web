@@ -5,6 +5,7 @@ import { CtaBanner } from "@/components/sections/cta-banner";
 import { RichText } from "@/components/sections/rich-text";
 import { Band, Media, PageHeader, Reveal, Section } from "@/components/ui";
 import { content } from "@/content";
+import { cn } from "@/lib/cn";
 import { buildMetadata } from "@/lib/seo";
 
 const t = content.about;
@@ -45,20 +46,38 @@ export default async function AboutPage() {
           <div className="flex flex-col gap-8 md:gap-10">
             <h2 id="team-heading">{about.teamTitle}</h2>
             {/* Phones: compact rows (photo beside the name). From sm: three photos that settle in turn. */}
-            <Reveal as="ul" className="grid gap-y-6 sm:grid-cols-3 sm:gap-x-6 lg:gap-x-10">
+            <Reveal
+              as="ul"
+              className={cn(
+                "grid gap-y-6 sm:gap-x-6 lg:gap-x-10",
+                about.team.length % 4 === 0 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3",
+              )}
+            >
               {about.team.map((member, index) => (
                 <li
                   key={index}
                   data-reveal-item=""
                   className="flex items-center gap-4 sm:flex-col sm:items-stretch sm:gap-4"
                 >
-                  <Media
-                    asset={{ src: pictureUrl(member.photo), alt: `${member.name}, ${member.role}`, label: member.name, ratio: "square" }}
-                    sizes="(min-width: 64rem) 25vw, (min-width: 40rem) 33vw, 6rem"
-                    className="w-24 shrink-0 sm:w-auto"
-                    // Uploads come from Supabase Storage, already scaled down.
-                    unoptimized={member.photo?.kind === "upload"}
-                  />
+                  {member.photo ? (
+                    <Media
+                      asset={{ src: pictureUrl(member.photo), alt: `${member.name}, ${member.role}`, label: member.name, ratio: "square" }}
+                      sizes="(min-width: 64rem) 25vw, (min-width: 40rem) 33vw, 6rem"
+                      className="w-24 shrink-0 sm:w-auto"
+                      // Uploads come from Supabase Storage, already scaled down.
+                      unoptimized={member.photo.kind === "upload"}
+                    />
+                  ) : (
+                    // No photo yet: the first letter of the name in gold on the logo's navy, instead of an empty frame.
+                    <div
+                      aria-hidden="true"
+                      className="ink flex aspect-square w-24 shrink-0 items-center justify-center rounded-lg sm:w-auto"
+                    >
+                      <span className="font-heading text-4xl font-semibold text-hero-gold sm:text-6xl">
+                        {member.name.trim().charAt(0).toUpperCase()}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex flex-col gap-0.5 sm:border-t sm:border-border sm:pt-4">
                     <p className="font-heading text-lg font-bold tracking-tight md:text-xl">{member.name}</p>
                     <p className="text-sm text-muted">{member.role}</p>
