@@ -8,7 +8,7 @@ import { content } from "@/content";
 import { ContactForm } from "@/features/contact/contact-form";
 import { PinMap } from "@/features/shared/pin-map";
 import { buildMetadata } from "@/lib/seo";
-import { contactPhone, phoneHref, type SiteContent } from "@/lib/site-content";
+import { contactPhone, phoneHref, phoneNumbers, type SiteContent } from "@/lib/site-content";
 
 const t = content.contact;
 
@@ -41,12 +41,25 @@ export default async function ContactPage({
             <dl className="ledger">
               <div className="flex flex-col gap-1 py-4">
                 <dt className="text-sm text-muted">{t.details.phone}</dt>
+                {phoneNumbers(phone).map((number) => (
+                  <dd key={number}>
+                    <a
+                      href={phoneHref(number)}
+                      className="font-heading text-3xl font-extrabold tracking-display text-foreground no-underline tabular-nums underline-offset-4 hover:underline md:text-4xl"
+                    >
+                      {number}
+                    </a>
+                  </dd>
+                ))}
+              </div>
+              <div className="flex flex-col gap-1 py-4">
+                <dt className="text-sm text-muted">{t.details.email}</dt>
                 <dd>
                   <a
-                    href={phoneHref(phone)}
-                    className="font-heading text-3xl font-extrabold tracking-display text-foreground no-underline tabular-nums underline-offset-4 hover:underline md:text-4xl"
+                    href={`mailto:${content.site.email}`}
+                    className="font-heading text-xl font-bold tracking-tight break-all text-foreground no-underline underline-offset-4 hover:underline"
                   >
-                    {phone}
+                    {content.site.email}
                   </a>
                 </dd>
               </div>

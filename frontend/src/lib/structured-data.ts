@@ -1,6 +1,7 @@
 import { content } from "@/content";
 import { CURRENCY_CODE } from "@/lib/currency";
 import { SITE_URL } from "@/lib/site";
+import { phoneNumbers } from "@/lib/site-content";
 import type { Vehicle } from "@/types";
 
 /**
@@ -23,7 +24,9 @@ export function businessSchema(company: { phone: string; description: string; ad
     // Google may use it beside results.
     logo: `${SITE_URL}/brand/logo-square`,
     image: `${SITE_URL}/brand/logo-square`,
-    telephone: company.phone,
+    // Each number on its own when there are several ("0907 … / 0961 …").
+    telephone: phoneNumbers(company.phone),
+    email: content.site.email,
     address: { "@type": "PostalAddress", streetAddress: company.address, addressCountry: "PH" },
   };
 }

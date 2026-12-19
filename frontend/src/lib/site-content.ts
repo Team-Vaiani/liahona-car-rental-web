@@ -209,3 +209,10 @@ export function contactPhone(site: Pick<SiteContent, "general" | "contact">): st
 
 /** A phone number as a tel: link. */
 export const phoneHref = (phone: string) => `tel:${phone.replace(/[^+\d]/g, "")}`;
+
+/** "0907 807 5876 / 0961 891 8598" → each number on its own, so each gets its own tap-to-call link. */
+export const phoneNumbers = (phone: string) =>
+  phone
+    .split(/\s*[/,;]\s*|\s+or\s+/i)
+    .map((number) => number.trim())
+    .filter(Boolean);
