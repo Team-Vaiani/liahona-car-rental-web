@@ -14,7 +14,7 @@ const TERMS_LINK = "rental terms and conditions";
 export const content = {
   site: {
     name: "Liahona Tours & Car Rental",
-    tagline: "Your guide to the roads of Palawan",
+    tagline: "Your Journey, Guided by Faith",
     description: "Rent a car or van in Puerto Princesa and across Palawan, or plan a personalized tour. Book online at daily rates in PHP.",
     /** Both mobile numbers, split on "/" wherever they become tap-to-call links (see phoneNumbers). */
     contactPhone: "0907 807 5876 / 0961 891 8598",
@@ -649,21 +649,33 @@ export const content = {
     title: "About Us",
     story: {
       title: "Our Story",
-      // PLACEHOLDER: Liahona's own story goes here (staff can also change it in Website editor → About).
+      // Liahona's own words (December 2026). Staff can also change them in Website editor → About.
       body: [
-        "A Guide for Every Road in Palawan.",
-        "Liahona is named after a compass that points the way, and that is what we want to be for every guest: a steady guide from the moment you land in Puerto Princesa to the day you fly home.",
-        "We rent clean, well-maintained cars and vans for self-drive trips, provide drivers when you would rather sit back, and plan personalized tours around the island at your own pace.",
-        "Our prices are clear and our booking is simple, so you can spend less time arranging and more time exploring.",
+        "More Than a Journey. A Purpose. A Direction. A Promise.",
+        "At Liahona Tours & Car Rental, we believe that every journey tells a story. Whether it’s a family vacation, a business trip, or an adventure to a new destination, we are here to make every experience meaningful, comfortable, and memorable.",
+        "Inspired by the Liahona, a symbol of divine guidance and direction, we built our business on the belief that faith leads the way, trust builds relationships, and every journey brings new opportunities.",
       ],
     },
     values: {
-      title: "What We Stand For",
+      title: "Our Core Values",
       items: [
-        { title: "Reliable Vehicles", body: "Every vehicle is checked and serviced regularly, so it's ready when you are." },
-        { title: "Clear Pricing", body: "Daily rates in PHP, shown upfront with no hidden fees." },
-        { title: "Friendly Service", body: "Our team is on hand to help with your booking and answer any questions along the way." },
+        { title: "Faith at the Center", body: "Our business is founded on faith and guided by our commitment to put the Lord at the center of everything we do." },
+        { title: "Integrity & Trust", body: "We believe that trust is earned. We uphold honesty, transparency, and accountability in every service and relationship." },
+        { title: "Service with Heart", body: "Every client matters. We are dedicated to providing genuine care, personalized assistance, and service that goes beyond expectations." },
+        { title: "Unity & Partnership", body: "Born from shared dreams, friendship, and the partnership of two families, Liahona represents the power of working together toward a common purpose." },
+        { title: "Reliability & Comfort", body: "We strive to make every trip safe, convenient, and hassle-free through dependable transportation and travel services." },
+        { title: "Meaningful Connections", body: "We believe travel is more than visiting places. It is about discovering new experiences, strengthening relationships, and creating memories that last a lifetime." },
       ],
+    },
+    /** The navy closing statement on the About page, after the values. */
+    commitment: {
+      title: "Our Commitment",
+      body: [
+        "We are committed to being more than just your travel and transportation provider. We aim to be a trusted partner in every journey, helping you explore new destinations with confidence, comfort, and peace of mind.",
+        "Wherever your journey leads, let faith guide your direction and let us help you get there.",
+      ],
+      signature: "Liahona Tours & Car Rental",
+      motto: "Your Journey, Guided by Faith",
     },
     team: {
       title: "Meet the Team",

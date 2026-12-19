@@ -3,7 +3,7 @@ import { pictureUrl } from "@/api/site-content";
 import { getSiteContent } from "@/api/site-content-cache";
 import { CtaBanner } from "@/components/sections/cta-banner";
 import { RichText } from "@/components/sections/rich-text";
-import { Band, Media, PageHeader, Reveal, Section } from "@/components/ui";
+import { Band, CompassStar, Media, PageHeader, Reveal, Section } from "@/components/ui";
 import { content } from "@/content";
 import { cn } from "@/lib/cn";
 import { buildMetadata } from "@/lib/seo";
@@ -95,7 +95,7 @@ export default async function AboutPage() {
             <h2 id="values-heading">{about.valuesTitle}</h2>
             <ul className="ledger grid md:grid-cols-3 md:gap-x-10">
               {about.values.map((item, index) => (
-                <li key={index} className="flex flex-col gap-2 py-6 md:pb-0">
+                <li key={index} className="flex flex-col gap-2 py-6 md:pb-8">
                   <h3 className="text-xl font-extrabold tracking-display md:text-2xl">{item.title}</h3>
                   <RichText html={item.body} className="gap-2 text-muted" />
                 </li>
@@ -105,11 +105,31 @@ export default async function AboutPage() {
         </Section>
       </Band>
 
+      {/* Our Commitment: the page's closing promise on the logo's navy, signed with the motto. */}
+      <Section aria-labelledby="commitment-heading">
+        <div className="ink relative isolate overflow-hidden rounded-xl px-6 py-12 md:px-12 md:py-16">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-40 -bottom-40 -z-10 w-xl opacity-25 md:-right-20">
+            <CompassStar className="compass-turn w-full" lightClassName="fill-hero-gold" shadeClassName="fill-hero-ink/40" />
+          </div>
+          <div className="flex max-w-2xl flex-col gap-5">
+            <p className="eyebrow text-hero-gold">{t.commitment.signature}</p>
+            <h2 id="commitment-heading" className="text-3xl md:text-4xl">
+              {t.commitment.title}
+            </h2>
+            {t.commitment.body.map((paragraph) => (
+              <p key={paragraph} className="text-lg text-muted">
+                {paragraph}
+              </p>
+            ))}
+            <p className="mt-2 font-heading text-2xl text-hero-gold md:text-3xl">{t.commitment.motto}</p>
+          </div>
+        </div>
+      </Section>
+
       <CtaBanner
         title={t.cta.title}
         buttonLabel={t.cta.button}
         href="/contact"
-        afterBand
       />
     </>
   );
