@@ -47,13 +47,12 @@ export const content = {
     skipToContent: "Skip to main content",
   },
 
-  /** Liahona's pages ("Liahona Tours & Car Rental" on each). Viber and WhatsApp use the first number above. */
+  /** Liahona's pages ("Liahona Tours & Car Rental" on each). WhatsApp is 0907 807 5876. */
   socials: [
     { label: "Facebook", href: "https://www.facebook.com/share/1CpsicR2Tw/" },
     { label: "Instagram", href: "https://www.instagram.com/liahonatourscarrental" },
     { label: "TikTok", href: "https://www.tiktok.com/@liahonatourandcarrental" },
-    // The first phone number in international format (+63, without the leading 0).
-    { label: "Viber", href: "viber://chat?number=%2B639078075876" },
+    // 0907 807 5876 in international format (+63, without the leading 0).
     { label: "WhatsApp", href: "https://wa.me/639078075876" },
   ],
 
