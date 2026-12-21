@@ -52,6 +52,9 @@ The website (`frontend/src/api`) reads and writes these tables and calls these f
 | `…_trip_bookings.sql` | **Tours & Transfers bookings**: a customer books and pays for a trip on its page, the same way as a car. A trip booking is a `bookings` row with no `vehicle_id`: `trip_id` (set to null if the trip is deleted), a copy of the trip's `trip_name` and `trip_kind`, and `passengers`. It has a date and pick-up time but no return (`return_date`/`return_time` null); a transfer's drop-off place is `return_location`. The price is the trip's price (times the days for the van hire). It needs only the valid ID photo (`attach_booking_documents`), and pays, is checked, confirmed, declined and refunded like a car. `booking_details` returns `vehicle: null` and `trip: {id, slug}` for it. New: `create_trip_booking(...)` |
 | `…_granular_permissions.sql` | **Discord-style permissions** (see Roles below): `staff_roles.permissions` becomes a list of action permissions (old page permissions are converted, `pricing` is dropped), roles get a rank (`position`), new `staff_has`, `my_staff_permissions`, `outranks_role`, `my_role_position`, `reorder_staff_roles`, `can_manage_staff_member`, the `staff_rank_guard` trigger, and every staff policy rewritten per permission. `delete_booking` now needs `delete_bookings` |
 | `…_rental_photo_sections.sql` | Renter photos in two home page sections: `rental_photos.section` (`tours` = "Group Tours & Guests", `renters` = "Car Renters with Actual Units"; the photos already added start under `renters`). Staff pick or change it in Website editor → Renter photos |
+| `…_vehicles_per_car.sql` | **One row per car**: each `vehicles` row is now one car (Toyota Vios, Toyota Fortuner…) with its own card and page, copying its type's rate, seats and write-ups. The old type rows (`sedan`, `suv`…) are set to `inactive`, which hides them; they stay because old bookings point at them. The motorcycles (`125cc`, `150cc`) stay as they are |
+| `…_featured_vehicles.sql` | Featured cars on the home page (Website editor → Featured vehicles): `vehicles.featured_position` (1 = the large card, 0 = not featured), `set_featured_vehicles(ids)` and the `manage_featured_vehicles` permission |
+| `…_documents_self_drive_only.sql` | Only a self-drive booking ("Vehicle only") sends the valid ID, proof of billing and driver's license; a booking with a driver (and a trip) takes no photos, and staff approve it without a document check. `booking_needs_documents(booking)` |
 | `…_down_payment_or_full.sql` | **Down payment or full**: customers only choose a 20% down payment (saved as `pay_at_pickup`) or the full total, and pick card, GCash or Maya on PayMongo's page. `complete_payment_session` takes a third argument, `paid_with`, and records the payment with it (the full payment's method, or the down payment's `down_payment_method`). Paying by the company's QR code and staff marking bookings paid are unchanged |
 | `…_vehicle_tags.sql` | **Vehicle tags** (Website editor → Vehicles → Tags): the `vehicle_tags` table (`label`, an optional `symbol` or emoji shown in front, a `color` name from a fixed set whose shades live in the website's design tokens, and `sort_order`, the order every car shows them in) and `vehicles.tag_ids`, the tags each car has. Deleting a tag takes it off every car. Visitors read every tag; `manage_vehicles` changes them. Starts with Automatic, Manual, Gasoline, Diesel, Hybrid and Electric when there are no tags yet |
 | `…_liahona_palawan.sql` | **Liahona, Palawan**: the delivery areas become Puerto Princesa City (8 km around the centre) and Puerto Princesa International Airport (the grounds plus 1.5 km); the built-in trips and the "Manage tours and transfers" permission go (Liahona takes tour requests through the contact form); the reference business's vehicle photos are cleared. |
@@ -221,15 +224,17 @@ You need the [Supabase CLI](https://supabase.com/docs/guides/cli). Run every com
 
 ## Testing the migrations
 
-`tests/run.sh` applies every migration to a throwaway database on any Postgres 15+ server (with small
-stand-ins for Supabase's `auth` and `storage` schemas) and checks the business rules: pricing, the
+`tests/run.sh` applies every migration to a throwaway database on any Postgres 15+ server with PostGIS
+installed (e.g. `apt install postgresql-16-postgis-3`; small stand-ins replace Supabase's `auth` and `storage` schemas) and checks the business rules: pricing, the
 status flow, row-level security per role, document uploads, payments and the overdue job.
 
 ```bash
 PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres ./tests/run.sh
 ```
 
-Add a check to `tests/business-rules.test.sql` with every new rule.
+It should end with `ALL TESTS PASSED`. Add a check to `tests/business-rules.test.sql` with every new rule, and run
+it before every pull request that touches `supabase/`. `npx supabase start` (or `db reset`) is the full check: it
+applies the migrations and the demo data on the real Supabase images.
 
 The website's browser tests (`frontend/e2e`) run against the local stack too, with the demo data.
 
