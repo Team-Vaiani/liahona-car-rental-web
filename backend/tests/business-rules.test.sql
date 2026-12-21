@@ -51,7 +51,7 @@ insert into storage.objects (bucket_id, name) values
   ('booking-documents', 'uploads/33333333-3333-3333-3333-333333333333/driversLicense.jpg');
 
 set role anon;
-select t.ok((select count(*) from vehicles) = 8, 'visitor sees 8 vehicle types');
+select t.ok((select count(*) from vehicles) = 21, 'visitor sees the 21 cars and motorcycles, not the retired vehicle types');
 select t.expect_error($$select count(*) from customers$$, 'permission denied');
 select t.ok((select count(*) from storage.objects) = 0, 'visitor cannot list uploads');
 select t.expect_error($$insert into leads (name) values ('x')$$, 'permission denied');
@@ -63,17 +63,18 @@ select t.expect_error($$insert into storage.objects (bucket_id, name) values ('b
 select t.ok(submit_inquiry('Ben', 'BEN@example.com', '0917', null, 'Do you have vans?') is not null, 'inquiry accepted');
 select t.expect_error($$select submit_inquiry('Ben', 'not-an-email', '', null, 'hi')$$, 'invalid_input');
 
--- booking request: SUV 4000/day, 3 days (+1h => 3 days? 2 days 1 hour => 3), with driver 1000/day
+-- booking request: SUV 4000/day, 3 days (2 days 1 hour => 3), self-drive (a booking with a driver needs no documents,
+-- and this one goes through the document check below)
 \set docs1 '''{"validId":{"path":"uploads/11111111-1111-1111-1111-111111111111/validId.jpg","fileName":"id.jpg"},"proofOfBilling":{"path":"uploads/11111111-1111-1111-1111-111111111111/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/11111111-1111-1111-1111-111111111111/driversLicense.jpg"}}'''
-select t.expect_error(format($$select create_booking_request((select id from vehicles where slug='suv'), 'Makati', 'Makati', %L, '10:00', %L, '11:00', true, 'Ana Cruz', 'ana@example.com', '0917', 'N01', '', %L, 1)$$,
+select t.expect_error(format($$select create_booking_request((select id from vehicles where slug='toyota-fortuner'), 'Makati', 'Makati', %L, '10:00', %L, '11:00', false, 'Ana Cruz', 'ana@example.com', '0917', 'N01', '', %L, 1)$$,
   manila_today() + 1, manila_today() + 3, :docs1), 'price_changed');
-select t.expect_error(format($$select create_booking_request((select id from vehicles where slug='suv'), 'Makati', 'Makati', %L, '10:00', %L, '11:00', true, 'Ana Cruz', 'ana@example.com', '0917', 'N01', '', %L, 15000)$$,
+select t.expect_error(format($$select create_booking_request((select id from vehicles where slug='toyota-fortuner'), 'Makati', 'Makati', %L, '10:00', %L, '11:00', false, 'Ana Cruz', 'ana@example.com', '0917', 'N01', '', %L, 12000)$$,
   manila_today() - 1, manila_today() + 3, :docs1), 'invalid_input');
-select t.expect_error(format($$select create_booking_request((select id from vehicles where slug='suv'), 'Makati', 'Makati', %L, '10:00', %L, '11:00', true, 'Ana Cruz', 'ana@example.com', '0917', 'N01', '', '{}', 15000)$$,
+select t.expect_error(format($$select create_booking_request((select id from vehicles where slug='toyota-fortuner'), 'Makati', 'Makati', %L, '10:00', %L, '11:00', false, 'Ana Cruz', 'ana@example.com', '0917', 'N01', '', '{}', 12000)$$,
   manila_today() + 1, manila_today() + 3), 'invalid_input');
-insert into t.ids select 'b1', create_booking_request((select id from vehicles where slug='suv'), 'Makati', 'Makati', manila_today() + 1, '10:00', manila_today() + 3, '11:00', true, 'Ana Cruz', 'Ana@Example.com', '0917', 'N01', 'Child seat?', :docs1::jsonb, 15000) -> 'booking' ->> 'reference';
+insert into t.ids select 'b1', create_booking_request((select id from vehicles where slug='toyota-fortuner'), 'Makati', 'Makati', manila_today() + 1, '10:00', manila_today() + 3, '11:00', false, 'Ana Cruz', 'Ana@Example.com', '0917', 'N01', 'Child seat?', :docs1::jsonb, 12000) -> 'booking' ->> 'reference';
 select t.ok((select v from t.ids where k='b1') ~ '^RC-[A-HJ-NP-Z2-9]{6}$', 'booking reference generated');
-select t.expect_error(format($$select create_booking_request((select id from vehicles where slug='sedan'), 'A', 'B', %L, '10:00', %L, '10:00', false, 'Ana', 'ana@example.com', '0917', 'N01', '', %L, 1800)$$,
+select t.expect_error(format($$select create_booking_request((select id from vehicles where slug='toyota-vios'), 'A', 'B', %L, '10:00', %L, '10:00', false, 'Ana', 'ana@example.com', '0917', 'N01', '', %L, 1800)$$,
   manila_today() + 1, manila_today() + 2, :docs1), 'invalid_input');
 -- motorcycle with driver => driver ignored; 125cc 550/day, 1 day; no license number (the website no longer asks)
 insert into t.ids select 'b2', create_booking_request((select id from vehicles where slug='125cc'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', true, 'Ana', 'ana@example.com', '0999', null, '',
@@ -95,7 +96,7 @@ reset role;
 
 select t.ok((select count(*) from customers) = 1 and (select phone from customers) = '0999', 'customer reused by email, phone updated');
 select t.ok((select license_number from customers) = 'N01', 'license number on file kept when none is given');
-select t.ok((select days || '/' || driver_rate || '/' || total from bookings where reference = (select v from t.ids where k='b1')) = '3/1000/15000', 'price: 3 days with driver');
+select t.ok((select days || '/' || driver_rate || '/' || total from bookings where reference = (select v from t.ids where k='b1')) = '3/0/12000', 'price: 3 days self-drive');
 select t.ok((select with_driver::text || total from bookings where reference = (select v from t.ids where k='b2')) = 'false550', 'motorcycle never with driver');
 select t.ok((select count(*) from booking_documents) = 6, 'documents attached');
 select t.ok((select count(*) from leads where email = 'ben@example.com' and stage = 'new') = 1, 'inquiry became a new lead');
@@ -125,12 +126,13 @@ select set_config('request.jwt.claim.sub', '', false);
 select t.expect_error($$update staff set active = false$$, 'last_admin');
 update staff set active = true;
 
--- roles: the Owner creates roles and gives them out; a role only opens its own pages
+-- roles: the Owner creates roles and gives them out; a role only does what its permissions allow
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 set role authenticated;
-select t.ok(is_owner() and staff_can('{bookings}'), 'owner can do everything');
-insert into staff_roles (name, permissions) values (' Front desk ', '{tasks,tasks}');
-select t.ok((select name || permissions::text from staff_roles where name = 'Front desk') = 'Front desk{tasks}', 'role saved trimmed, permissions once');
+select t.ok(is_owner() and staff_has('{administrator}') and staff_can('{bookings}'), 'owner can do everything');
+insert into staff_roles (name, permissions) values (' Front desk ', '{add_tasks,view_tasks,add_tasks}');
+select t.ok((select name || permissions::text from staff_roles where name = 'Front desk') = 'Front desk{view_tasks,add_tasks}', 'role saved trimmed, permissions once in the website''s order');
+select t.expect_error($$insert into staff_roles (name, permissions) values ('Old style', '{tasks}')$$, 'missing_permission');
 select t.expect_error($$insert into staff_roles (name) values ('front DESK')$$, 'duplicate key');
 select t.expect_error($$insert into staff_roles (name, is_owner) values ('Boss', true)$$, 'system_role');
 select t.expect_error($$update staff_roles set permissions = '{}' where is_owner$$, 'system_role');
@@ -144,7 +146,7 @@ reset role;
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
 set role authenticated;
-select t.ok(staff_can('{tasks}') and not staff_can('{bookings,reviews}') and not is_owner(), 'role has only its permissions');
+select t.ok(staff_has('{add_tasks}') and not staff_has('{manage_bookings}') and not staff_has('{manage_reviews}') and not is_owner(), 'role has only its permissions');
 select t.ok((select count(*) from leads) > 0 and (select count(*) from bookings) = 0 and (select count(*) from reviews) = 0
   and (select count(*) from storage.objects) = 0, 'tasks role reads leads but no bookings, reviews or photos');
 select t.ok((select count(*) from staff) = 3 and (select count(*) from staff_roles) = 3, 'every staff member reads staff and roles');
@@ -152,11 +154,11 @@ update vehicles set price_per_day = 1;
 update staff set name = 'Hacked';
 reset role;
 select t.ok((select count(*) from vehicles where price_per_day = 1) = 0, 'tasks role cannot change prices');
-select t.ok((select count(*) from staff where name = 'Hacked') = 0, 'only the owner changes staff');
+select t.ok((select count(*) from staff where name = 'Hacked') = 0, 'a role without Manage users cannot change staff');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
 set role authenticated;
-select t.ok(not is_owner() and staff_can('{bookings}') and (select count(*) from bookings) > 0, 'co-owner opens every page');
+select t.ok(not is_owner() and staff_has('{manage_bookings}') and not staff_has('{manage_users}') and (select count(*) from bookings) > 0, 'co-owner has every permission but the Users ones');
 select t.expect_error($$insert into staff_roles (name) values ('Mine')$$, 'row-level security');
 update staff set role_id = null where name = 'Desk';
 reset role;
@@ -187,7 +189,7 @@ select t.expect_error(format($$select record_booking_payment(%L, 'pay_at_pickup'
 select record_booking_payment((select id from bookings where reference = (select v from t.ids where k='b1')), 'pay_at_pickup', 'MOCK-1', 'gcash');
 select t.expect_error(format($$select record_booking_payment(%L, 'card', 'MOCK-2')$$, (select id from bookings where reference = (select v from t.ids where k='b1'))), 'not_payable');
 reset role;
-select t.ok((select status::text || amount || '/' || down_payment_amount from payments) = 'pending15000/3000', 'pay at pick-up: 20% down payment, pending');
+select t.ok((select status::text || amount || '/' || down_payment_amount from payments) = 'pending12000/2400', 'pay at pick-up: 20% down payment, pending');
 select t.ok((select status::text from bookings where reference = (select v from t.ids where k='b1')) = 'confirmed', 'payment confirms the booking');
 
 set role anon;
@@ -204,7 +206,7 @@ update bookings set status = 'completed' where reference = (select v from t.ids 
 insert into bookings (customer_id, vehicle_id, pickup_location, return_location, pickup_date, pickup_time, return_date, return_time,
   days, daily_rate, vehicle_total, total)
 select c.id, v.id, 'Office', 'Office', current_date + 5, '09:00', current_date + 6, '09:00', 1, v.price_per_day, v.price_per_day, v.price_per_day
-from customers c, vehicles v where v.slug = 'van' limit 1;
+from customers c, vehicles v where v.slug = 'toyota-commuter-deluxe' limit 1;
 select t.ok((select count(*) from bookings where pickup_location = 'Office' and reference ~ '^RC-') = 1, 'staff enter a booking directly');
 update payments set status = 'paid';
 select t.expect_error($$delete from customers$$, 'has_bookings');
@@ -231,7 +233,7 @@ insert into storage.objects (bucket_id, name) values
   ('booking-documents', 'uploads/55555555-5555-5555-5555-555555555555/validId.jpg'),
   ('booking-documents', 'uploads/55555555-5555-5555-5555-555555555555/proofOfBilling.jpg'),
   ('booking-documents', 'uploads/55555555-5555-5555-5555-555555555555/driversLicense.jpg');
-insert into t.ids select 'b3', create_booking_request((select id from vehicles where slug='sedan'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Cara', 'cara@example.com', '0917', 'N03', '',
+insert into t.ids select 'b3', create_booking_request((select id from vehicles where slug='toyota-vios'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Cara', 'cara@example.com', '0917', 'N03', '',
   '{"validId":{"path":"uploads/55555555-5555-5555-5555-555555555555/validId.jpg"},"proofOfBilling":{"path":"uploads/55555555-5555-5555-5555-555555555555/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/55555555-5555-5555-5555-555555555555/driversLicense.jpg"}}', 1800) -> 'booking' ->> 'reference';
 update bookings set documents_status = 'verified' where reference = (select v from t.ids where k='b3');
 update bookings set approved_at = now() - interval '25 hours' where reference = (select v from t.ids where k='b3');
@@ -249,9 +251,9 @@ insert into storage.objects (bucket_id, name) values
   ('booking-documents', 'uploads/abababab-abab-abab-abab-abababababab/validId.jpg'),
   ('booking-documents', 'uploads/abababab-abab-abab-abab-abababababab/proofOfBilling.jpg'),
   ('booking-documents', 'uploads/abababab-abab-abab-abab-abababababab/driversLicense.jpg');
-insert into t.ids select 'b4', create_booking_request((select id from vehicles where slug='sedan'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Dan', 'dan@example.com', '0917', 'N04', '',
+insert into t.ids select 'b4', create_booking_request((select id from vehicles where slug='toyota-vios'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Dan', 'dan@example.com', '0917', 'N04', '',
   '{"validId":{"path":"uploads/66666666-6666-6666-6666-666666666666/validId.jpg"},"proofOfBilling":{"path":"uploads/66666666-6666-6666-6666-666666666666/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/66666666-6666-6666-6666-666666666666/driversLicense.jpg"}}', 1800) -> 'booking' ->> 'reference';
-insert into t.ids select 'b5', create_booking_request((select id from vehicles where slug='sedan'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Eve', 'eve@example.com', '0917', 'N05', '',
+insert into t.ids select 'b5', create_booking_request((select id from vehicles where slug='toyota-vios'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Eve', 'eve@example.com', '0917', 'N05', '',
   '{"validId":{"path":"uploads/abababab-abab-abab-abab-abababababab/validId.jpg"},"proofOfBilling":{"path":"uploads/abababab-abab-abab-abab-abababababab/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/abababab-abab-abab-abab-abababababab/driversLicense.jpg"}}', 1800) -> 'booking' ->> 'reference';
 update bookings set documents_status = 'verified' where reference in ((select v from t.ids where k='b4'), (select v from t.ids where k='b5'));
 insert into t.ids select 'b4id', id from bookings where reference = (select v from t.ids where k='b4');
@@ -303,7 +305,7 @@ select t.expect_error(format($$select mark_booking_paid(%L)$$, gen_random_uuid()
 select t.expect_error(format($$select report_manual_payment(%L, 'gcash')$$, gen_random_uuid()), 'permission denied');
 reset role;
 select t.ok((select count(*) from payment_options where enabled) = 7, 'visitors cannot switch payment methods');
-select t.ok((select 'payment_options' = any (permissions) from staff_roles where name = 'Co-Owner'), 'co-owner gets the payment options page');
+select t.ok((select 'manage_payment_options' = any (permissions) from staff_roles where name = 'Co-Owner'), 'co-owner can manage payment options');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
 set role authenticated;
 update payment_options set enabled = false;
@@ -357,11 +359,11 @@ insert into storage.objects (bucket_id, name) values
   ('booking-documents', 'uploads/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/validId.jpg'),
   ('booking-documents', 'uploads/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/proofOfBilling.jpg'),
   ('booking-documents', 'uploads/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/driversLicense.jpg');
-insert into t.ids select 'b6id', create_booking_request((select id from vehicles where slug='sedan'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Fe', 'fe@example.com', '0917', 'N06', '',
+insert into t.ids select 'b6id', create_booking_request((select id from vehicles where slug='toyota-vios'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Fe', 'fe@example.com', '0917', 'N06', '',
   '{"validId":{"path":"uploads/cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd/validId.jpg"},"proofOfBilling":{"path":"uploads/cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd/driversLicense.jpg"}}', 1800) -> 'booking' ->> 'id';
-insert into t.ids select 'b7id', create_booking_request((select id from vehicles where slug='sedan'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Gil', 'gil@example.com', '0917', 'N07', '',
+insert into t.ids select 'b7id', create_booking_request((select id from vehicles where slug='toyota-vios'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Gil', 'gil@example.com', '0917', 'N07', '',
   '{"validId":{"path":"uploads/99999999-9999-9999-9999-999999999999/validId.jpg"},"proofOfBilling":{"path":"uploads/99999999-9999-9999-9999-999999999999/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/99999999-9999-9999-9999-999999999999/driversLicense.jpg"}}', 1800) -> 'booking' ->> 'id';
-insert into t.ids select 'b8id', create_booking_request((select id from vehicles where slug='sedan'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Hal', 'hal@example.com', '0917', 'N08', '',
+insert into t.ids select 'b8id', create_booking_request((select id from vehicles where slug='toyota-vios'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Hal', 'hal@example.com', '0917', 'N08', '',
   '{"validId":{"path":"uploads/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/validId.jpg"},"proofOfBilling":{"path":"uploads/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/driversLicense.jpg"}}', 1800) -> 'booking' ->> 'id';
 update bookings set documents_status = 'verified' where id in (select v::uuid from t.ids where k in ('b6id', 'b7id', 'b8id'));
 
@@ -413,7 +415,7 @@ select t.ok(delivery_quote(9.9500, 118.7800) ->> 'area' = 'outside', 'Honda Bay 
 select t.ok(delivery_quote(10.1950, 118.9250) ->> 'area' = 'outside', 'Sabang is outside the delivery areas');
 select t.ok(delivery_quote(null, null) is null, 'no pin, no quote');
 select t.expect_error($$select delivery_quote(95, 122)$$, 'invalid_input');
-select t.expect_error($$select delivery_zone_at_point(10.7, 122.5)$$, 'permission denied');
+select t.expect_error($$select delivery_zone_at_point(9.7, 118.7)$$, 'permission denied');
 update delivery_zones set delivery_fee = 1;
 reset role;
 select t.ok((select delivery_fee from delivery_zones where id = 'city') = 300, 'visitors cannot change delivery fees');
@@ -429,19 +431,19 @@ insert into storage.objects (bucket_id, name) values
 \set docs_c '''{"validId":{"path":"uploads/cccccccc-cccc-cccc-cccc-cccccccccccc/validId.jpg"},"proofOfBilling":{"path":"uploads/cccccccc-cccc-cccc-cccc-cccccccccccc/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/cccccccc-cccc-cccc-cccc-cccccccccccc/driversLicense.jpg"}}'''
 set role anon;
 -- Sedan, 1 day (1,800): delivered in the city (300), collected at the airport (600) = 2,700.
-select t.expect_error(format($$select create_booking_request((select id from vehicles where slug='sedan'), 'SM City Iloilo', 'Iloilo Airport', %L, '10:00', %L, '10:00', false, 'Gina', 'gina@example.com', '0917', 'N09', '', %L, 1800, 10.7202, 122.5621, 10.8354, 122.4945)$$,
+select t.expect_error(format($$select create_booking_request((select id from vehicles where slug='toyota-vios'), 'Robinsons Place Palawan', 'Puerto Princesa Airport', %L, '10:00', %L, '10:00', false, 'Gina', 'gina@example.com', '0917', 'N09', '', %L, 1800, 9.7392, 118.7353, 9.7421, 118.7587)$$,
   manila_today() + 1, manila_today() + 2, :docs_b), 'price_changed');
-select t.ok(create_booking_request((select id from vehicles where slug='sedan'), 'SM City Iloilo', 'Iloilo Airport', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Gina', 'gina@example.com', '0917', 'N09', '',
-  :docs_b::jsonb, 2700, 10.7202, 122.5621, 10.8354, 122.4945) -> 'booking' @> '{"pickup_area":"city","return_area":"airport","delivery_fee":300,"collection_fee":600,"total":2700,"pickup_lat":10.7202,"pickup_lng":122.5621,"return_lat":10.8354,"return_lng":122.4945}', 'pins add the delivery and collection fees to the total, and are kept on the booking');
+select t.ok(create_booking_request((select id from vehicles where slug='toyota-vios'), 'Robinsons Place Palawan', 'Puerto Princesa Airport', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Gina', 'gina@example.com', '0917', 'N09', '',
+  :docs_b::jsonb, 2700, 9.7392, 118.7353, 9.7421, 118.7587) -> 'booking' @> '{"pickup_area":"city","return_area":"airport","delivery_fee":300,"collection_fee":600,"total":2700,"pickup_lat":9.7392,"pickup_lng":118.7353,"return_lat":9.7421,"return_lng":118.7587}', 'pins add the delivery and collection fees to the total, and are kept on the booking');
 -- A typed place (no pin) and a pin outside both areas add nothing.
-select t.ok(create_booking_request((select id from vehicles where slug='sedan'), 'Somewhere typed', 'Oton', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Hugo', 'hugo@example.com', '0917', 'N10', '',
-  :docs_c::jsonb, 1800, null, null, 10.6747, 122.3776) -> 'booking' @> '{"pickup_area":null,"return_area":"outside","delivery_fee":0,"collection_fee":0,"total":1800,"pickup_lat":null,"pickup_lng":null,"return_lat":10.6747}', 'no pin or outside the areas: no fee');
+select t.ok(create_booking_request((select id from vehicles where slug='toyota-vios'), 'Somewhere typed', 'Sabang', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Hugo', 'hugo@example.com', '0917', 'N10', '',
+  :docs_c::jsonb, 1800, null, null, 10.1950, 118.9250) -> 'booking' @> '{"pickup_area":null,"return_area":"outside","delivery_fee":0,"collection_fee":0,"total":1800,"pickup_lat":null,"pickup_lng":null,"return_lat":10.1950}', 'no pin or outside the areas: no fee');
 reset role;
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 set role authenticated;
 select t.expect_error($$update bookings set delivery_fee = 0, total = total - 300 where pickup_area = 'city'$$, 'invalid_transition');
-select t.expect_error($$update bookings set pickup_lat = 10.7, pickup_lng = 122.5 where pickup_area = 'city'$$, 'invalid_transition');
+select t.expect_error($$update bookings set pickup_lat = 9.7, pickup_lng = 118.7 where pickup_area = 'city'$$, 'invalid_transition');
 update delivery_zones set delivery_fee = 350, collection_fee = 350 where id = 'city';
 select t.ok((select delivery_fee from delivery_zones where id = 'city') = 350, 'pricing changes the delivery fees');
 select t.ok((select delivery_fee from bookings where pickup_area = 'city') = 300, 'existing bookings keep their fee');
@@ -472,7 +474,7 @@ insert into storage.objects (bucket_id, name) values
   ('booking-documents', 'uploads/dddddddd-dddd-dddd-dddd-dddddddddddd/validId.jpg'),
   ('booking-documents', 'uploads/dddddddd-dddd-dddd-dddd-dddddddddddd/proofOfBilling.jpg'),
   ('booking-documents', 'uploads/dddddddd-dddd-dddd-dddd-dddddddddddd/driversLicense.jpg');
-insert into t.ids select 'b9', create_booking_request((select id from vehicles where slug='sedan'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Ivy', 'ivy@example.com', '0917', 'N11', '',
+insert into t.ids select 'b9', create_booking_request((select id from vehicles where slug='toyota-vios'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Ivy', 'ivy@example.com', '0917', 'N11', '',
   '{"validId":{"path":"uploads/dddddddd-dddd-dddd-dddd-dddddddddddd/validId.jpg"},"proofOfBilling":{"path":"uploads/dddddddd-dddd-dddd-dddd-dddddddddddd/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/dddddddd-dddd-dddd-dddd-dddddddddddd/driversLicense.jpg"}}', 1800) -> 'booking' ->> 'reference';
 update bookings set documents_status = 'verified' where reference = (select v from t.ids where k='b9');
 select t.ok(queue_payment_reminders() = 0, 'no reminder long before the deadline');
@@ -512,9 +514,9 @@ insert into storage.objects (bucket_id, name) values
   ('booking-documents', 'uploads/ffffffff-ffff-ffff-ffff-ffffffffffff/validId.jpg'),
   ('booking-documents', 'uploads/ffffffff-ffff-ffff-ffff-ffffffffffff/proofOfBilling.jpg'),
   ('booking-documents', 'uploads/ffffffff-ffff-ffff-ffff-ffffffffffff/driversLicense.jpg');
-insert into t.ids select 'b10id', create_booking_request((select id from vehicles where slug='sedan'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Jo', 'jo@example.com', '0917', 'N12', '',
+insert into t.ids select 'b10id', create_booking_request((select id from vehicles where slug='toyota-vios'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Jo', 'jo@example.com', '0917', 'N12', '',
   '{"validId":{"path":"uploads/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/validId.jpg"},"proofOfBilling":{"path":"uploads/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/driversLicense.jpg"}}', 1800) -> 'booking' ->> 'id';
-insert into t.ids select 'b11id', create_booking_request((select id from vehicles where slug='sedan'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Kai', 'kai@example.com', '0917', 'N13', '',
+insert into t.ids select 'b11id', create_booking_request((select id from vehicles where slug='toyota-vios'), 'A', 'B', manila_today() + 1, '10:00', manila_today() + 2, '10:00', false, 'Kai', 'kai@example.com', '0917', 'N13', '',
   '{"validId":{"path":"uploads/ffffffff-ffff-ffff-ffff-ffffffffffff/validId.jpg"},"proofOfBilling":{"path":"uploads/ffffffff-ffff-ffff-ffff-ffffffffffff/proofOfBilling.jpg"},"driversLicense":{"path":"uploads/ffffffff-ffff-ffff-ffff-ffffffffffff/driversLicense.jpg"}}', 1800) -> 'booking' ->> 'id';
 insert into t.ids select 'b10', reference from bookings where id = (select v from t.ids where k='b10id')::uuid;
 select t.ok(t.events((select v from t.ids where k='b10')) is null, 'an unpaid request sends no email yet');
@@ -548,7 +550,7 @@ select t.expect_error(format($$select refund_booking(%L, 'x')$$, (select v from 
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 set role authenticated;
-select t.ok(booking_refund_quote((select v from t.ids where k='b10id')::uuid) = '{"amount":1800,"method":"card","gateway":"paymongo","payment_ref":"pay_10"}', 'the refund quote names the payment');
+select t.ok(booking_refund_quote((select v from t.ids where k='b10id')::uuid) = '{"amount":1800,"method":"gcash","gateway":"paymongo","payment_ref":"pay_10"}', 'the refund quote names the payment');
 select t.expect_error(format($$select refund_booking(%L, ' ')$$, (select v from t.ids where k='b10id')), 'invalid_input');
 select t.ok(refund_booking((select v from t.ids where k='b10id')::uuid, 'The ID does not match', 'ref_10') -> 'booking' ->> 'status' = 'cancelled', 'declining refunds and cancels');
 select t.expect_error(format($$select refund_booking(%L, 'again')$$, (select v from t.ids where k='b10id')), 'not_refundable');
@@ -579,7 +581,7 @@ set role anon;
 select t.expect_error($$insert into site_content (key, value) values ('general', '{"phone":"0900"}')$$, 'row-level security');
 select t.expect_error($$insert into storage.objects (bucket_id, name) values ('site-images', 'team/x.jpg')$$, 'row-level security');
 reset role;
-select t.ok((select 'website' = any (permissions) from staff_roles where name = 'Co-Owner'), 'co-owner gets the website editor');
+select t.ok((select permissions @> '{edit_website_pages,manage_renter_photos,manage_vehicles,manage_delivery_fees}' from staff_roles where name = 'Co-Owner'), 'co-owner gets the website editor');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
 set role authenticated;
 select t.expect_error($$insert into site_content (key, value) values ('general', '{"phone":"0900"}')$$, 'row-level security');
@@ -660,5 +662,15 @@ delete from customers where email = 'ana@example.com';
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 select t.ok(not exists (select 1 from customers where email = 'ana@example.com'), 'a customer without bookings can be deleted');
+
+-- Liahona, Palawan (…_liahona_palawan.sql, …_liahona_vehicle_photos.sql)
+select t.ok((select count(*) from trips) = 0, 'no built-in trips: Liahona takes tour requests through the contact form');
+select t.ok(not ('manage_trips' = any (staff_permission_nodes())) and not exists (select 1 from staff_roles where 'manage_trips' = any (permissions)),
+  'the tours and transfers permission is gone from the list and from every role');
+select t.ok(not exists (select 1 from delivery_zones where name ilike '%iloilo%'), 'no delivery area is named after the reference business''s city');
+select t.ok(not exists (
+  select 1 from vehicles, jsonb_array_elements(images) image
+  where status <> 'inactive' and category not in ('125cc', '150cc') and image ->> 'src' not like '/images/vehicles/photos/%'
+), 'every car shows its Liahona-plate model shot');
 
 \echo ALL TESTS PASSED
