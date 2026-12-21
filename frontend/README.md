@@ -447,6 +447,9 @@ Decisions made where the brief did not say. Each is easy to change; please check
   `Vehicle` type, and every screen that shows seats just leaves that part out for them. There is no
   transmission, fuel type, year, description or feature list. The vehicle detail
   page shows the photos, those specs, and the price — no other text.
+- **Vehicle photos are transparent cutouts** (a soft floor shadow, no background), all framed to the same size and
+  floor line, and drawn on the shared vehicle stage backdrop (`.vehicle-stage`), so cars and motorcycles match.
+  The stock car photos are in `public/images/vehicles/photos/` and show the Liahona logo on the plate.
 - Adding, editing or removing vehicles is **not** built (only the price). This was a deliberate scope
   decision. The 8 vehicle types are added by the database migration `…_catalog_data.sql` in `../backend`.
 - **There is no preset list of pick-up/return locations.** The visitor always types or pastes where they
