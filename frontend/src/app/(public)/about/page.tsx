@@ -3,8 +3,9 @@ import { pictureUrl } from "@/api/site-content";
 import { getSiteContent } from "@/api/site-content-cache";
 import { CtaBanner } from "@/components/sections/cta-banner";
 import { RichText } from "@/components/sections/rich-text";
-import { Band, Media, PageHeader, Reveal, Section } from "@/components/ui";
+import { Band, CompassStar, Media, PageHeader, Reveal, Section } from "@/components/ui";
 import { content } from "@/content";
+import { cn } from "@/lib/cn";
 import { buildMetadata } from "@/lib/seo";
 
 const t = content.about;
@@ -45,20 +46,38 @@ export default async function AboutPage() {
           <div className="flex flex-col gap-8 md:gap-10">
             <h2 id="team-heading">{about.teamTitle}</h2>
             {/* Phones: compact rows (photo beside the name). From sm: three photos that settle in turn. */}
-            <Reveal as="ul" className="grid gap-y-6 sm:grid-cols-3 sm:gap-x-6 lg:gap-x-10">
+            <Reveal
+              as="ul"
+              className={cn(
+                "grid gap-y-6 sm:gap-x-6 lg:gap-x-10",
+                about.team.length % 4 === 0 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3",
+              )}
+            >
               {about.team.map((member, index) => (
                 <li
                   key={index}
                   data-reveal-item=""
                   className="flex items-center gap-4 sm:flex-col sm:items-stretch sm:gap-4"
                 >
-                  <Media
-                    asset={{ src: pictureUrl(member.photo), alt: `${member.name}, ${member.role}`, label: member.name, ratio: "square" }}
-                    sizes="(min-width: 64rem) 25vw, (min-width: 40rem) 33vw, 6rem"
-                    className="w-24 shrink-0 sm:w-auto"
-                    // Uploads come from Supabase Storage, already scaled down.
-                    unoptimized={member.photo?.kind === "upload"}
-                  />
+                  {member.photo ? (
+                    <Media
+                      asset={{ src: pictureUrl(member.photo), alt: `${member.name}, ${member.role}`, label: member.name, ratio: "square" }}
+                      sizes="(min-width: 64rem) 25vw, (min-width: 40rem) 33vw, 6rem"
+                      className="w-24 shrink-0 sm:w-auto"
+                      // Uploads come from Supabase Storage, already scaled down.
+                      unoptimized={member.photo.kind === "upload"}
+                    />
+                  ) : (
+                    // No photo yet: the first letter of the name in gold on the logo's navy, instead of an empty frame.
+                    <div
+                      aria-hidden="true"
+                      className="ink flex aspect-square w-24 shrink-0 items-center justify-center rounded-lg sm:w-auto"
+                    >
+                      <span className="font-heading text-4xl font-semibold text-hero-gold sm:text-6xl">
+                        {member.name.trim().charAt(0).toUpperCase()}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex flex-col gap-0.5 sm:border-t sm:border-border sm:pt-4">
                     <p className="font-heading text-lg font-bold tracking-tight md:text-xl">{member.name}</p>
                     <p className="text-sm text-muted">{member.role}</p>
@@ -76,7 +95,7 @@ export default async function AboutPage() {
             <h2 id="values-heading">{about.valuesTitle}</h2>
             <ul className="ledger grid md:grid-cols-3 md:gap-x-10">
               {about.values.map((item, index) => (
-                <li key={index} className="flex flex-col gap-2 py-6 md:pb-0">
+                <li key={index} className="flex flex-col gap-2 py-6 md:pb-8">
                   <h3 className="text-xl font-extrabold tracking-display md:text-2xl">{item.title}</h3>
                   <RichText html={item.body} className="gap-2 text-muted" />
                 </li>
@@ -86,11 +105,31 @@ export default async function AboutPage() {
         </Section>
       </Band>
 
+      {/* Our Commitment: the page's closing promise on the logo's navy, signed with the motto. */}
+      <Section aria-labelledby="commitment-heading">
+        <div className="ink relative isolate overflow-hidden rounded-xl px-6 py-12 md:px-12 md:py-16">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-40 -bottom-40 -z-10 w-xl opacity-25 md:-right-20">
+            <CompassStar className="compass-turn w-full" lightClassName="fill-hero-gold" shadeClassName="fill-hero-ink/40" />
+          </div>
+          <div className="flex max-w-2xl flex-col gap-5">
+            <p className="eyebrow text-hero-gold">{t.commitment.signature}</p>
+            <h2 id="commitment-heading" className="text-3xl md:text-4xl">
+              {t.commitment.title}
+            </h2>
+            {t.commitment.body.map((paragraph) => (
+              <p key={paragraph} className="text-lg text-muted">
+                {paragraph}
+              </p>
+            ))}
+            <p className="mt-2 font-heading text-2xl text-hero-gold md:text-3xl">{t.commitment.motto}</p>
+          </div>
+        </div>
+      </Section>
+
       <CtaBanner
         title={t.cta.title}
         buttonLabel={t.cta.button}
         href="/contact"
-        afterBand
       />
     </>
   );

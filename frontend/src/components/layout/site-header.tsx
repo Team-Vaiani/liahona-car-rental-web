@@ -2,6 +2,7 @@ import { content } from "@/content";
 import { brandLogo } from "@/api/brand";
 import { getSiteContent } from "@/api/site-content-cache";
 import { Logo, Navbar, SocialLinks } from "@/components/ui";
+import { phoneHref, phoneNumbers } from "@/lib/site-content";
 import { AccountMenu } from "@/features/account/components/account-menu";
 import { BookCta } from "./book-cta";
 
@@ -27,9 +28,14 @@ export async function SiteHeader() {
             {phone && (
               <p className="text-muted">
                 {t.call}{" "}
-                <a href={`tel:${phone.replace(/[^+\d]/g, "")}`} className="font-semibold text-foreground no-underline tabular-nums hover:underline">
-                  {phone}
-                </a>
+                {phoneNumbers(phone).map((number, index) => (
+                  <span key={number}>
+                    {index > 0 && <span aria-hidden="true"> / </span>}
+                    <a href={phoneHref(number)} className="font-semibold whitespace-nowrap text-foreground no-underline tabular-nums hover:underline">
+                      {number}
+                    </a>
+                  </span>
+                ))}
               </p>
             )}
             <SocialLinks links={content.socials} className="gap-1 [&_a]:size-8 [&_svg]:size-4" />
