@@ -9,10 +9,10 @@ import type { Vehicle } from "@/types";
  * One entry per CAR, each with its own card and page. PLACEHOLDER fleet and rates, carried over from the reference
  * system: replace them with Liahona's own cars and rates (Admin → Website editor → Vehicles).
  *
- * Photos: white-background shots of each model, framed so every car has the same size and floor line, with the
- * number plate showing the Liahona logo: public/images/vehicles/photos/<type>-<model>.webp. The motorcycles have
- * no model photos yet, so they keep their studio cutout (public/images/vehicles/<slug>-front.webp), drawn on the
- * shared vehicle stage. Swap in photos of Liahona's own units when they are ready.
+ * Photos: transparent cutouts of each model with a soft floor shadow, framed so every car has the same size and
+ * floor line, with the number plate showing the Liahona logo: public/images/vehicles/photos/<type>-<model>.webp.
+ * Like the motorcycles' studio cutouts (public/images/vehicles/<slug>-front.webp), they are drawn on the shared
+ * vehicle stage, so every vehicle sits on the same backdrop. Swap in photos of Liahona's own units when they are ready.
  */
 
 function modelPhoto(file: string, name: string): ImageAsset {
@@ -21,7 +21,6 @@ function modelPhoto(file: string, name: string): ImageAsset {
     alt: `${name}, front corner view`,
     label: `${name} photo`,
     ratio: "photo",
-    original: true,
     width: 1600,
     height: 1200,
   };
