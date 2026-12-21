@@ -663,7 +663,7 @@ reset role;
 select set_config('request.jwt.claim.sub', '', false);
 select t.ok(not exists (select 1 from customers where email = 'ana@example.com'), 'a customer without bookings can be deleted');
 
--- Liahona, Palawan (…_liahona_palawan.sql, …_liahona_vehicle_photos.sql)
+-- Liahona, Palawan (…_liahona_palawan.sql, …_liahona_vehicle_photos.sql, …_liahona_transparent_vehicle_photos.sql)
 select t.ok((select count(*) from trips) = 0, 'no built-in trips: Liahona takes tour requests through the contact form');
 select t.ok(not ('manage_trips' = any (staff_permission_nodes())) and not exists (select 1 from staff_roles where 'manage_trips' = any (permissions)),
   'the tours and transfers permission is gone from the list and from every role');
@@ -672,5 +672,9 @@ select t.ok(not exists (
   select 1 from vehicles, jsonb_array_elements(images) image
   where status <> 'inactive' and category not in ('125cc', '150cc') and image ->> 'src' not like '/images/vehicles/photos/%'
 ), 'every car shows its Liahona-plate model shot');
+select t.ok(not exists (
+  select 1 from vehicles, jsonb_array_elements(images) image
+  where image ->> 'src' like '/images/vehicles/photos/%' and image ? 'original'
+), 'the model shots are drawn as transparent cutouts on the vehicle stage, not as white-background photos');
 
 \echo ALL TESTS PASSED
