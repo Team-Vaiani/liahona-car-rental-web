@@ -20,7 +20,7 @@ Colours, fonts and the logo come from Liahona's logo (`frontend/public/images/br
 navy `#2a2f3a`, gold `#d4a46a`, cream `#e8e4da` and near-black `#302c2a`, with Jost (a Futura-like geometric sans)
 for headings. Every colour lives in `frontend/src/styles/tokens.css`. Titles and buttons use Title Case.
 
-## Before going live
+## Before going live 
 
 These are placeholders that need Liahona's real details:
 
