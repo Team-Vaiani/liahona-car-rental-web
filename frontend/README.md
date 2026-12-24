@@ -64,7 +64,8 @@ action, grouped by page (for example *See customers*, *Add and edit customers*, 
 bookings list*, *Review bookings*, *Manage bookings*, *Delete bookings*; one per Website Editor tab). The full
 list is `STAFF_PERMISSIONS` in `src/lib/constants.ts`. Everyone can open the Dashboard.
 Sales (`/admin/bookings`) lists car bookings; a booking's own page needs *Review bookings*. Tours are not booked
-online: the Tours page (`/tours`) sends visitors to the contact form, so tour requests arrive as leads.
+online: each tour on the Tours page (`/tours`) opens the contact form with that tour filled in, so tour requests arrive
+as leads. Staff edit the tours in Website editor → Tours (*Manage tours*).
 
 - Every staff member can change their own password under **Change password** in the sidebar
   (`/admin/account`), with a 6-digit code emailed to them, and has **Forgot your password?** on the login page.
@@ -92,7 +93,7 @@ The payment "demo controls" only show while `NEXT_PUBLIC_SHOW_MOCK_CONTROLS` is 
 
 ## 2. What is in it
 
-**Public site:** home page with quick search, vehicle catalog and detail pages, a Tours page (at /tours: one invitation and a Contact Us button that starts a tour request on the contact form),
+**Public site:** home page with quick search, vehicle catalog and detail pages, a Tours page (at /tours: the tours with their places and photos, each with a button that starts a request for it on the contact form),
 about page, contact form, and a six-step booking flow (dates and place, vehicle, driver details, check,
 payment, confirmation) with a **mock payment** that can succeed or be declined. The last step pays and
 confirms the booking in one action. Booking is open — every vehicle can be booked for any dates.

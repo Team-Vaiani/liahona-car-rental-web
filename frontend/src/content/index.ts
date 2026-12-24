@@ -691,17 +691,36 @@ export const content = {
 
 
 
-  /** The Tours page (/tours): no listings, just an invitation to plan a personalized tour through the contact form. */
+  /** The Tours page (/tours). The tours themselves: Admin → Website editor → Tours (built-in copy: content/tours.ts). */
   tours: {
     meta: {
       title: "Tours",
-      description: "Discover Palawan by booking your personalized tour with Liahona Tours & Car Rental.",
+      description: "Puerto Princesa city tour, El Nido, San Vicente and Port Barton, and Balabac. Ask Liahona Tours & Car Rental to plan yours.",
     },
     eyebrow: "Tours",
     title: "Discover Palawan by Booking Your Personalized Tour with Us",
+    subtitle: "Pick a tour and tell us your dates. We will plan the trip around you.",
+    listTitle: "Our Tours",
+    ask: "Ask About This Tour",
+    askLabel: (name: string) => `Ask About This Tour: ${name}`,
+    noPrice: "Contact Us for Rates",
+    stops: (n: number) => (n === 1 ? "1 Place to Visit" : `${n} Places to Visit`),
+    stopsLabel: (name: string) => `Places on the ${name}`,
+    /** The moving photos on the home page and, on phones, the City Tour (src/features/tours/photo-flow.tsx). */
+    carousel: {
+      label: "Tour photos",
+      previous: "Previous Photo",
+      next: "Next Photo",
+      pause: "Pause the Photos",
+      play: "Play the Photos",
+      position: (n: number, total: number) => `${n} of ${total}`,
+    },
+    /** The invitation after the list. */
+    custom: { title: "Want a Different Route? We Can Plan It for You.", button: "Contact Us" },
     button: "Contact Us",
-    /** Starts the contact form's message when the visitor comes from the Tours page (/contact?tour=1). */
+    /** Starts the contact form's message: /contact?tour=1, or /contact?tour=<slug> with that tour's name. */
     contactMessage: "Hi, I'd like to plan a personalized Palawan tour. Our dates and group size: ",
+    contactMessageFor: (name: string) => `Hi, I'd like to ask about this tour: ${name}. Our dates and group size: `,
   },
 
   vehicles: {
@@ -2211,6 +2230,64 @@ export const content = {
         saved: "Saved. The home page now shows these cars.",
         viewPage: "View the home page",
       },
+      /** The Tours tab: the tours on the Tours page (src/features/website/components/tours-editor.tsx). */
+      toursTab: "Tours",
+      tours: {
+        title: "Tours",
+        description:
+          "The tours on the Tours page, in the order below. Each one's button opens the contact form with that tour filled in. Changes show straight away.",
+        add: "Add Tour",
+        emptyTitle: "No Tours Yet",
+        emptyDescription: "Add a tour. Until then, the Tours page only invites visitors to contact you.",
+        summary: (stops: number) => (stops === 0 ? "One destination" : stops === 1 ? "1 place" : `${stops} places`),
+        shown: "Shown",
+        hidden: "Hidden",
+        up: "Up",
+        down: "Down",
+        moveUp: (name: string) => `Move ${name} up`,
+        moveDown: (name: string) => `Move ${name} down`,
+        moved: "Order saved",
+        edit: "Edit",
+        editLabel: (name: string) => `Edit ${name}`,
+        delete: "Delete",
+        deleteLabel: (name: string) => `Delete ${name}`,
+        deleteTitle: "Delete This Tour?",
+        deleteDescription:
+          "It is removed from the website with its photos and cannot be brought back. To take it off the website for now, edit it and hide it instead.",
+        deleted: "Tour deleted",
+        viewPage: "View the Tours page",
+        form: {
+          back: "All Tours",
+          newTitle: "New Tour",
+          basicsTitle: "Name and Price",
+          name: "Name",
+          nameHint: "As visitors see it, e.g. “City Tour”.",
+          description: "Short description (optional)",
+          descriptionHint: "One line under the name.",
+          price: "Price (₱, optional)",
+          priceHint: "Leave it empty to show “Contact Us for Rates”.",
+          priceInvalid: "Enter a whole number from 1 to 1,000,000, or leave it empty.",
+          unit: "What the price is for",
+          unitHint: "E.g. “per person” or “per van”.",
+          published: "Show this tour on the website",
+          photoTitle: "Card Photo",
+          photoHint: "The large photo on the tour's card. A tour with places to visit shows the places' photos instead.",
+          photo: "Tour photo",
+          stopsTitle: "Places to Visit",
+          stopsHint: "For a tour that goes to several places. Each one shows with its photo. Leave this empty for a single destination.",
+          stop: (n: number) => `Place ${n}`,
+          stopName: "Name of the place",
+          stopPhoto: (n: number) => `Photo of place ${n}`,
+          addStop: "Add a Place",
+          remove: "Remove",
+          saved: "Saved. The website now shows it.",
+          added: "Tour added",
+          nameTaken: "Another tour already has this name.",
+          leaveTitle: "Leave Without Saving?",
+          leaveDescription: "Your changes to this tour are not saved yet and will be lost.",
+          leave: "Leave without saving",
+        },
+      },
       /** The Vehicles tab: the cars in the catalog, one entry per car (src/features/website/components/vehicles-editor.tsx). */
       vehiclesTab: "Vehicles",
       vehicles: {
@@ -2670,6 +2747,7 @@ export const content = {
         label: "Manage featured vehicles",
         description: "Choose which cars the home page features, and in what order. Doesn't allow changing the cars themselves.",
       },
+      manage_trips: { label: "Manage tours", description: "Add, edit, reorder, show or hide, and delete the tours on the Tours page." },
       manage_delivery_fees: { label: "Manage delivery fees", description: "Change the delivery and collection fees." },
       manage_permissions: {
         label: "Manage permissions",

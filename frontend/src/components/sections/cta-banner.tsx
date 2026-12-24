@@ -28,11 +28,11 @@ export function CtaBanner({
         className="gap-5 border-accent bg-accent p-6 text-accent-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-8 md:px-10 md:py-10"
       >
         <div className="flex flex-col gap-2">
-          <h2 id="cta-heading" className="text-2xl font-extrabold tracking-display md:text-3xl">
+          <h2 id="cta-heading" className="text-2xl font-extrabold tracking-display text-accent-foreground md:text-3xl">
             {title}
           </h2>
           {body?.map((paragraph) => (
-            <p key={paragraph} className="max-w-prose text-accent-foreground/80">
+            <p key={paragraph} className="max-w-prose text-accent-foreground">
               {paragraph}
             </p>
           ))}

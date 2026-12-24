@@ -60,7 +60,7 @@ variable first: `$env:E2E_SKIP_BUILD=1; npm.cmd run test:e2e`.
 | `admin-access.spec.ts` | Login (wrong password, deactivated account, safe redirects), the admin menu per role, pages a role does not include, and logout |
 | `admin-management.spec.ts` | Bookings (status changes, cancelling, payments), vehicle prices reaching the public site, tasks, the pipeline (real mouse drag and the Move to menu), reports (numbers match the table), users and roles (a new staff member gets the role the Owner chose, the Owner creates and changes roles, the Owner role cannot be given or changed on the website, nobody can lock everyone out) |
 | `keyboard.spec.ts` | Using only the keyboard: the skip link, contact form errors taking focus, the calendar (arrow keys, Escape), dialogs (focus stays inside, Escape closes and focus goes back to the button), the phone menu, and moving a pipeline card |
-| `trips-editor.spec.ts` | Website editor → Tours & transfers: the trips start as built in; staff change a trip's tagline, price and write-up and its page shows them; staff add a trip with an uploaded photo, move it up its list, hide it (the Tours & Transfers page no longer lists it) and delete it |
+| `tours-editor.spec.ts` | The Tours page and its buttons into the contact form, the phone carousel, and Website editor → Tours: staff change a tour's price and places, add one with an uploaded photo, move, hide and delete it |
 | `accessibility.spec.ts` | An axe scan of every main page, every booking step, all admin pages, and states that change the page (error messages, open calendar, dialogs, phone menus) |
 
 ## How they stay reliable

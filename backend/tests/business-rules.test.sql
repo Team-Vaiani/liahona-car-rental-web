@@ -663,10 +663,26 @@ reset role;
 select set_config('request.jwt.claim.sub', '', false);
 select t.ok(not exists (select 1 from customers where email = 'ana@example.com'), 'a customer without bookings can be deleted');
 
--- Liahona, Palawan (…_liahona_palawan.sql, …_liahona_vehicle_photos.sql, …_liahona_transparent_vehicle_photos.sql)
-select t.ok((select count(*) from trips) = 0, 'no built-in trips: Liahona takes tour requests through the contact form');
-select t.ok(not ('manage_trips' = any (staff_permission_nodes())) and not exists (select 1 from staff_roles where 'manage_trips' = any (permissions)),
-  'the tours and transfers permission is gone from the list and from every role');
+-- Liahona, Palawan (…_liahona_palawan.sql, …_liahona_vehicle_photos.sql, …_liahona_transparent_vehicle_photos.sql, …_liahona_tours.sql)
+select t.ok((select array_agg(slug order by sort_order) from trips) = array['city-tour', 'el-nido', 'san-vicente-port-barton', 'balabac'],
+  'the trips are Liahona''s four tours, in order, and none of the reference business''s');
+select t.ok((select bool_and(kind = 'tours' and price = 0 and published) from trips), 'the tours are shown, without a price until staff set one');
+select t.ok((select jsonb_array_length(itinerary) from trips where slug = 'city-tour') = 10, 'the city tour lists its ten places');
+select t.ok('manage_trips' = any (staff_permission_nodes())
+  and not exists (select 1 from staff_roles where 'edit_website_pages' = any (permissions) and not ('manage_trips' = any (permissions))),
+  'roles that edit the website''s pages manage its tours');
+update trips set published = false where slug = 'balabac';
+set role anon;
+select t.ok((select count(*) from trips) = 3, 'visitors read only the tours shown');
+do $$ begin
+  update public.trips set price = 1;
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+select t.ok(not exists (select 1 from trips where price <> 0), 'visitors cannot change tours');
+update trips set published = true where slug = 'balabac';
+select t.ok(not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute'),
+  'tours cannot be booked online') from pg_proc p where p.proname = 'create_trip_booking';
 select t.ok(not exists (select 1 from delivery_zones where name ilike '%iloilo%'), 'no delivery area is named after the reference business''s city');
 select t.ok(not exists (
   select 1 from vehicles, jsonb_array_elements(images) image

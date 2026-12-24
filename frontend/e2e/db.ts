@@ -52,15 +52,15 @@ const database = () => (sql ??= postgres(DB_URL, { max: 1, onnotice: () => {} })
 
 const SEED = readFileSync(resolve(root, "../backend/supabase/seed.sql"), "utf8");
 
-/** The trips migration's own insert, which puts the Tours & Transfers trips back as they started. */
-const TRIPS_MIGRATION = readFileSync(resolve(root, "../backend/supabase/migrations/20261101120000_trips.sql"), "utf8");
+/** The tours migration's own insert, which puts Liahona's tours back as they started. */
+const TRIPS_MIGRATION = readFileSync(resolve(root, "../backend/supabase/migrations/20261224120000_liahona_tours.sql"), "utf8");
 const TRIPS_SEED = TRIPS_MIGRATION.slice(TRIPS_MIGRATION.indexOf("insert into public.trips"));
-const TRIPS_COUNT = (JSON.parse(TRIPS_SEED.split("$trips$")[1]) as unknown[]).length;
+const TRIPS_COUNT = (JSON.parse(TRIPS_SEED.split("$tours$")[1]) as unknown[]).length;
 
 /**
  * Puts the demo data back: empties every table the website writes to, removes every sign-in account and the demo roles,
  * restores the vehicles' original prices and the payment options, removes what the Website editor saved (and puts the
- * trips back as they started), and loads
+ * tours back as they started), and loads
  * seed.sql again. Takes a fraction of a second.
  */
 let refreshedOnce = false;
@@ -99,7 +99,7 @@ export async function resetDatabase(): Promise<void> {
     delete from public.site_content;
     -- No renter photos (the pictures left in Storage are unused).
     delete from public.rental_photos;
-    -- The Tours & Transfers trips as the migration made them.
+    -- Liahona's tours as the migration made them.
     delete from public.trips;
     ${TRIPS_SEED}
   `);

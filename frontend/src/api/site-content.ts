@@ -47,7 +47,7 @@ export async function saveSiteContent<K extends SiteContentKey>(key: K, value: S
 }
 
 /** Staff only: uploads a photo (a JPEG data URL, already scaled down by src/lib/image.ts) to the site-images bucket. */
-export async function uploadSitePhoto(dataUrl: string, folder: "team" | "contact"): Promise<Picture> {
+export async function uploadSitePhoto(dataUrl: string, folder: "team" | "contact" | "tours"): Promise<Picture> {
   await requireStaff();
   const blob = await (await fetch(dataUrl)).blob();
   const path = `${folder}/${crypto.randomUUID()}.jpg`;
