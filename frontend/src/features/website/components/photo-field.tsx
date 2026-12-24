@@ -10,7 +10,7 @@ import type { Picture } from "@/lib/site-content";
 const t = content.admin.website.photo;
 
 /**
- * Picking a photo for the website (a team member, the office): it is scaled down and uploaded straight
+ * Picking a photo for the website (a team member, the office, a tour): it is scaled down and uploaded straight
  * away, and shows on the website once the part is saved.
  */
 export function PhotoField({
@@ -23,7 +23,7 @@ export function PhotoField({
   label: string;
   value: Picture;
   onChange: (picture: Picture) => void;
-  folder: "team" | "contact";
+  folder: "team" | "contact" | "tours";
   /** Describes the photo for screen readers. */
   alt: string;
 }) {

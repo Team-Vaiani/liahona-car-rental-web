@@ -115,7 +115,7 @@ Go component by component against Figma, starting with the most used: Button, In
 | Home | `/` | `src/app/(public)/page.tsx` | Hero, quick search (location + dates), featured vehicles, how it works, customer reviews (only the ones staff switched on, with a "Write a review" button), call to action |
 | Vehicles | `/vehicles` | `src/app/(public)/vehicles/page.tsx` | Catalog of vehicle types with filters (type, price, seats), sorting, pagination, and a trip summary when dates are given |
 | Vehicle detail | `/vehicles/[slug]` | `src/app/(public)/vehicles/[slug]/page.tsx` | Gallery, example ("Toyota Vios or similar"), type, seats, price and Book now — deliberately no other text |
-| Tours | `/tours` | `src/app/(public)/tours/page.tsx` | One invitation ("Discover Palawan by Booking Your Personalized Tour with Us") and a Contact Us button to `/contact?tour=1`. |
+| Tours | `/tours` | `src/app/(public)/tours/page.tsx` | The tours (Website editor → Tours): one with several places is a wide card with a photo of each (on phones a 3D carousel, `src/features/tours/photo-flow.tsx`, also on the home page), a single destination a card with one photo. Each opens `/contact?tour=<slug>`; the closing banner opens `/contact?tour=1`. |
 | About | `/about` | `src/app/(public)/about/page.tsx` | Company story and team |
 | Contact | `/contact` | `src/app/(public)/contact/page.tsx` | Contact details and message form (creates a New lead) |
 | Leave a review | `/review` | `src/app/(public)/review/page.tsx` | Name, star rating, comment and booking reference. Saved privately (linked from the footer) |

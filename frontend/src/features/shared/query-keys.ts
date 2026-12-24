@@ -50,3 +50,8 @@ export const adminVehicleKeys = {
 export const vehicleTagKeys = {
   all: ["vehicle-tags"] as const,
 };
+
+/** The tours in Admin → Website editor → Tours (hidden ones too). */
+export const adminTourKeys = {
+  all: ["admin-tours"] as const,
+};

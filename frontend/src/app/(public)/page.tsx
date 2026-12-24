@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getSiteContent } from "@/api/site-content-cache";
+import { listTours } from "@/api/tours";
 import { listFeaturedVehicles } from "@/api/vehicles";
 import { CtaBanner } from "@/components/sections/cta-banner";
 import { HowItWorks } from "@/components/sections/how-it-works";
@@ -9,6 +10,7 @@ import Link from "next/link";
 import { ArrowLink, Band, Button, ButtonArrow, CheckIcon, CompassStar, Container, Section, SectionHeading } from "@/components/ui";
 import { content } from "@/content";
 import { PublicReviews } from "@/features/reviews/components/public-reviews";
+import { TourPreviews } from "@/features/tours/tour-previews";
 import { FeaturedVehicles } from "@/features/vehicles/components/featured-vehicles";
 import { QuickSearch } from "@/features/search/quick-search";
 import { plainText } from "@/lib/rich-text";
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const t = content.home;
   // Loaded on the server so the page arrives complete for search engines.
-  const [featured, site] = await Promise.all([listFeaturedVehicles(), getSiteContent()]);
+  const [featured, tours, site] = await Promise.all([listFeaturedVehicles(), listTours(), getSiteContent()]);
 
   return (
     <>
@@ -87,6 +89,38 @@ export default async function HomePage() {
         </Container>
       </section>
 
+      {/* Tours: a navy panel straight after the hero, its photos moving past in 3D (the compass star until there are tours). */}
+      <Section aria-labelledby="tours-panel-heading" className="pb-0 md:pb-0">
+        <div className="ink relative isolate overflow-hidden rounded-xl px-6 py-12 md:px-12 md:py-16">
+          {tours.length === 0 && (
+            <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-40 -z-10 w-xl opacity-30 md:-right-16">
+              <CompassStar className="compass-turn w-full" lightClassName="fill-hero-gold" shadeClassName="fill-hero-ink/40" />
+            </div>
+          )}
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-10">
+            <div className="flex max-w-2xl flex-col gap-5 lg:col-span-5">
+              <p className="eyebrow text-hero-gold">{t.toursPanel.eyebrow}</p>
+              <h2 id="tours-panel-heading" className="text-3xl md:text-4xl">
+                {t.toursPanel.title}
+              </h2>
+              <p className="max-w-xl text-lg text-muted">{t.toursPanel.body}</p>
+              <div className="mt-2 flex flex-wrap gap-3">
+                <Button asChild size="lg" variant="accent">
+                  <Link href="/tours">
+                    {t.toursPanel.primary}
+                    <ButtonArrow />
+                  </Link>
+                </Button>
+                <Button asChild size="lg" variant="outline">
+                  <Link href="/contact?tour=1">{t.toursPanel.secondary}</Link>
+                </Button>
+              </div>
+            </div>
+            <TourPreviews tours={tours} className="lg:col-span-7" />
+          </div>
+        </div>
+      </Section>
+
       <Section aria-labelledby="featured-heading">
         <SectionHeading
           id="featured-heading"
@@ -96,33 +130,6 @@ export default async function HomePage() {
           action={<ArrowLink href="/vehicles">{t.featured.viewAll}</ArrowLink>}
         />
         <FeaturedVehicles initialData={featured} />
-      </Section>
-
-      {/* Tours: a navy panel set into the page, the compass star large on its right. */}
-      <Section aria-labelledby="tours-panel-heading" className="pt-0 md:pt-0">
-        <div className="ink relative isolate overflow-hidden rounded-xl px-6 py-12 md:px-12 md:py-16">
-          <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-40 -z-10 w-xl opacity-30 md:-right-16">
-            <CompassStar className="compass-turn w-full" lightClassName="fill-hero-gold" shadeClassName="fill-hero-ink/40" />
-          </div>
-          <div className="flex max-w-2xl flex-col gap-5">
-            <p className="eyebrow text-hero-gold">{t.toursPanel.eyebrow}</p>
-            <h2 id="tours-panel-heading" className="text-3xl md:text-4xl">
-              {t.toursPanel.title}
-            </h2>
-            <p className="max-w-xl text-lg text-muted">{t.toursPanel.body}</p>
-            <div className="mt-2 flex flex-wrap gap-3">
-              <Button asChild size="lg" variant="accent">
-                <Link href="/tours">
-                  {t.toursPanel.primary}
-                  <ButtonArrow />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline">
-                <Link href="/contact?tour=1">{t.toursPanel.secondary}</Link>
-              </Button>
-            </div>
-          </div>
-        </div>
       </Section>
 
       <Band>

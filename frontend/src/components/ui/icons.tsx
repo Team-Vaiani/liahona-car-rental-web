@@ -40,6 +40,12 @@ export const ChevronLeftIcon = (p: SVGProps<SVGSVGElement>) => (
 export const ChevronRightIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="m9 18 6-6-6-6" /></Icon>
 );
+export const PlayIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M7 5v14l11-7z" /></Icon>
+);
+export const PauseIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M8 5v14M16 5v14" /></Icon>
+);
 /** A sortable-column indicator: one chevron dimmed, the other in the active sort direction. */
 export const SortIcon = ({ direction, ...p }: SVGProps<SVGSVGElement> & { direction: "asc" | "desc" | "none" }) => (
   <Icon {...p}>

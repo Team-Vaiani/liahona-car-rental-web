@@ -1,5 +1,6 @@
 import type { ImageAsset } from "@/assets/config";
 import type { GeoPoint } from "@/lib/delivery";
+import type { Picture } from "@/lib/site-content";
 import type { TagColor } from "@/lib/vehicle-tags";
 import type {
   ActivityType,
@@ -65,6 +66,35 @@ export interface VehicleTag {
   /** An emoji or symbol shown before the label, or "" for none. */
   symbol: string;
   color: TagColor;
+}
+
+/** A tour's or stop's photo. `alt` empty = described by the tour's or stop's name. */
+export interface TourPhoto {
+  file: NonNullable<Picture>;
+  alt: string;
+}
+
+/** One place a tour visits, with its own photo when there is one. */
+export interface TourStop {
+  name: string;
+  photo: TourPhoto | null;
+}
+
+/** A tour on the Tours page (Admin → Website editor → Tours). Guests ask about it through the contact form. */
+export interface Tour {
+  id: string;
+  slug: string;
+  name: string;
+  /** One line under the name, or "". */
+  description: string;
+  /** Whole pesos, or null when guests ask for the rate. */
+  price: number | null;
+  /** What the price is for, e.g. "per person", or "". */
+  priceUnit: string;
+  /** The card's photo. A tour with stops shows the stops' photos instead. */
+  photo: TourPhoto | null;
+  stops: TourStop[];
+  published: boolean;
 }
 
 /** What a tour booking was for (bookings made through the old online tour booking; Liahona now takes tour requests by message). */

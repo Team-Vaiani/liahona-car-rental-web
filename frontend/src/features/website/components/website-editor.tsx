@@ -32,6 +32,7 @@ import { LogoField } from "./logo-field";
 import { PhotoField } from "./photo-field";
 import { RentalPhotosEditor } from "./rental-photos-editor";
 import { RichTextEditor } from "./rich-text-editor";
+import { ToursEditor } from "./tours-editor";
 import { VehiclesEditor } from "./vehicles-editor";
 
 const t = content.admin.website;
@@ -50,8 +51,8 @@ type Errors = Record<string, string>;
 
 /**
  * Admin → Website editor: the public website's logos, texts and pictures, in five tabs, each saved on its own
- * (unsaved changes stay while switching tabs), plus the home page's renter photos, the vehicles, the home page's featured vehicles
- * and the delivery fees, which each change on their own. Each person sees only the
+ * (unsaved changes stay while switching tabs), plus the home page's renter photos, the vehicles, the home page's featured vehicles,
+ * the tours and the delivery fees, which each change on their own. Each person sees only the
  * tabs their role's permissions include.
  */
 export function WebsiteEditor() {
@@ -62,6 +63,7 @@ export function WebsiteEditor() {
   const rentals = can("manage_renter_photos");
   const vehicles = can("manage_vehicles");
   const featured = can("manage_featured_vehicles");
+  const tours = can("manage_trips");
   const delivery = can("manage_delivery_fees");
   const firstTab = pages
     ? "general"
@@ -71,7 +73,9 @@ export function WebsiteEditor() {
         ? "vehicles"
         : featured
           ? "featured"
-          : "delivery";
+          : tours
+            ? "tours"
+            : "delivery";
 
   return (
     <div className="flex flex-col gap-6">
@@ -99,6 +103,7 @@ export function WebsiteEditor() {
             {rentals && <TabsTrigger value="rentals">{t.rentalsTab}</TabsTrigger>}
             {vehicles && <TabsTrigger value="vehicles">{t.vehiclesTab}</TabsTrigger>}
             {featured && <TabsTrigger value="featured">{t.featuredTab}</TabsTrigger>}
+            {tours && <TabsTrigger value="tours">{t.toursTab}</TabsTrigger>}
             {delivery && <TabsTrigger value="delivery">{t.deliveryTab}</TabsTrigger>}
           </TabsList>
           {/* Kept mounted, so a tab's unsaved changes survive switching to another one. */}
@@ -146,6 +151,12 @@ export function WebsiteEditor() {
           {featured && (
             <TabsContent value="featured">
               <FeaturedVehiclesEditor />
+            </TabsContent>
+          )}
+          {/* Not a saved part: each tour is saved, moved, hidden and deleted on its own. */}
+          {tours && (
+            <TabsContent value="tours">
+              <ToursEditor />
             </TabsContent>
           )}
           {/* Not a saved part: each area's fees are changed on their own. */}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pictureUrl } from "@/api/site-content";
 import { getSiteContent } from "@/api/site-content-cache";
+import { getTourName } from "@/api/tours";
 import { getVehicleBySlug } from "@/api/vehicles";
 import { RichText } from "@/components/sections/rich-text";
 import { Card, Media, PageHeader, Section } from "@/components/ui";
@@ -20,9 +21,14 @@ export default async function ContactPage({
   searchParams: Promise<{ vehicle?: string; tour?: string }>;
 }) {
   // "/contact?vehicle=toyota-vios" preselects that vehicle (used by "Ask About This Vehicle"), and
-  // "/contact?tour=1" starts the message with a tour request (used by the Tours page's "Contact Us").
+  // "/contact?tour=city-tour" starts the message with a request for that tour (used by the Tours page's cards);
+  // "/contact?tour=1", or a tour no longer listed, starts it with a general tour request.
   const { vehicle: vehicleSlug, tour } = await searchParams;
-  const [vehicle, site] = await Promise.all([vehicleSlug ? getVehicleBySlug(vehicleSlug) : null, getSiteContent()]);
+  const [vehicle, site, tourName] = await Promise.all([
+    vehicleSlug ? getVehicleBySlug(vehicleSlug) : null,
+    getSiteContent(),
+    tour ? getTourName(tour) : null,
+  ]);
   const phone = contactPhone(site);
 
   return (
@@ -96,9 +102,7 @@ export default async function ContactPage({
           </h2>
           <ContactForm
             defaultVehicleId={vehicle?.id}
-            defaultMessage={
-              tour ? content.tours.contactMessage : undefined
-            }
+            defaultMessage={tourName ? content.tours.contactMessageFor(tourName) : tour ? content.tours.contactMessage : undefined}
           />
         </Card>
       </div>

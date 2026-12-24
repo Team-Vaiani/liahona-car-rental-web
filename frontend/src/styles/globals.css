@@ -550,6 +550,113 @@ body:has(.hero-backdrop-as-is) header[data-scrolled="false"] {
   }
 }
 
+/*
+ * The tour photos' 3D carousel (src/features/tours/photo-flow.tsx): the photo in front faces the visitor, the ones
+ * beside it turn away and recede. The script sets, per card, --d (its distance from the front, signed), --c (the
+ * same, held to -1…1) and --a (the distance, unsigned); before it runs, only the first photo shows.
+ */
+.photo-flow-stage {
+  --flow-card: 64%;
+  perspective: 50rem;
+  touch-action: pan-y;
+  /* Room for the photo in front to lean out, and soft edges where the others leave. */
+  padding-block: 0.75rem;
+  overflow: clip;
+  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+}
+.photo-flow-scene {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 600ms var(--ease-out-strong);
+}
+.photo-flow-scene::before {
+  content: "";
+  aspect-ratio: 4 / 3;
+  display: block;
+  width: var(--flow-card);
+}
+.photo-flow-card {
+  --d: 0;
+  --c: 0;
+  --a: 0;
+  position: absolute;
+  inset-block: 0;
+  left: calc((100% - var(--flow-card)) / 2);
+  width: var(--flow-card);
+  transform: translateX(calc(var(--c) * 56% + (var(--d) - var(--c)) * 30%)) translateZ(calc(var(--a) * -9rem)) rotateY(calc(var(--c) * -42deg));
+  opacity: clamp(0, calc(2.6 - var(--a)), 1);
+  will-change: transform, opacity;
+}
+.photo-flow:not([data-ready]) .photo-flow-card:not(:first-child) {
+  opacity: 0;
+}
+/* The photos beside the front one sink into the brand's navy. */
+.photo-flow-shade {
+  position: absolute;
+  inset: 0;
+  background: var(--hero-bg-deep);
+  opacity: clamp(0, calc(var(--a) * 0.5), 0.8);
+}
+/* Gold corner marks that close in on the photo in front, and one pass of light across it. */
+.photo-flow-marks {
+  --mark: var(--hero-gold);
+  position: absolute;
+  inset: 0.625rem;
+  opacity: clamp(0, calc(1 - var(--a) * 2.5), 1);
+  scale: calc(1 + min(var(--a), 1) * 0.12);
+  background:
+    linear-gradient(var(--mark), var(--mark)) 0 0 / 1.25rem 2px,
+    linear-gradient(var(--mark), var(--mark)) 0 0 / 2px 1.25rem,
+    linear-gradient(var(--mark), var(--mark)) 100% 0 / 1.25rem 2px,
+    linear-gradient(var(--mark), var(--mark)) 100% 0 / 2px 1.25rem,
+    linear-gradient(var(--mark), var(--mark)) 0 100% / 1.25rem 2px,
+    linear-gradient(var(--mark), var(--mark)) 0 100% / 2px 1.25rem,
+    linear-gradient(var(--mark), var(--mark)) 100% 100% / 1.25rem 2px,
+    linear-gradient(var(--mark), var(--mark)) 100% 100% / 2px 1.25rem;
+  background-repeat: no-repeat;
+}
+.photo-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, color-mix(in srgb, var(--hero-ink) 45%, transparent) 50%, transparent 60%);
+  translate: -110%;
+}
+@keyframes photo-sheen {
+  to {
+    translate: 110%;
+  }
+}
+/* The line under the photos fills until the next one comes forward. */
+@keyframes photo-flow-progress {
+  to {
+    scale: 1 1;
+  }
+}
+.photo-flow-progress {
+  scale: 0 1;
+  transform-origin: left;
+}
+@keyframes photo-flow-caption {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+    letter-spacing: 0.08em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo-flow-card[data-front] .photo-sheen,
+  .group:hover > * > .photo-sheen {
+    animation: photo-sheen 1100ms var(--ease-in-out-strong) 150ms;
+  }
+  .photo-flow-progress[data-running] {
+    animation: photo-flow-progress var(--flow-hold) linear;
+  }
+  .photo-flow-caption {
+    animation: photo-flow-caption 500ms var(--ease-out-strong);
+  }
+}
+
 /* The loading screen's road: a gold line that runs under the logo, back and forth. */
 .splash-road {
   position: relative;

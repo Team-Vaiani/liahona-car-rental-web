@@ -41,5 +41,7 @@ export async function POST(request: NextRequest) {
   revalidatePath("/vehicles/[slug]", "page");
   revalidatePath("/vehicles");
   revalidatePath("/");
+  // The tours (Website editor → Tours).
+  revalidatePath("/tours");
   return NextResponse.json({ revalidated: true });
 }
