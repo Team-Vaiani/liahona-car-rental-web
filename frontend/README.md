@@ -206,7 +206,7 @@ website without a developer, in five tabs, each saved on its own:
 
 - **Whole website:** the phone number under "Call us" (footer, Contact page, emails, and the home page's search-engine
   details) and the footer's tagline.
-- **About page:** the story's opening line and the text beside it, the team (names, roles, photos; add, remove,
+- **About page:** the story's opening line and the text beside it, the team (names, roles, photos, where neighbours in the same photo share a card; add, remove,
   reorder) and "What we stand for".
 - **Contact page:** its phone number (the one under "Call us", or its own), opening hours, address, and beside them an
   empty frame, a photo of the office, or a map with the office's pin (needs the Geoapify key, section 8;

@@ -79,7 +79,7 @@ test("the About page: the story, the team (with a photo) and the values", async 
   await typeInto(page, panel.getByRole("textbox", { name: w.about.storyLabel }), "We started in Palawan in 2026.");
 
   await panel.getByRole("button", { name: w.about.addMember }).click();
-  const member = panel.getByRole("listitem").filter({ has: page.getByRole("heading", { name: w.about.member(4) }) });
+  const member = panel.getByRole("listitem").filter({ has: page.getByRole("heading", { name: w.about.member(5) }) });
   await member.getByLabel(w.about.nameLabel).fill("Ana Reyes");
   await member.getByLabel(w.about.roleLabel).fill("Driver");
   await member.getByLabel(w.about.photoLabel).setInputFiles({ name: "ana.png", mimeType: "image/png", buffer: SAMPLE_PHOTO_BUFFER });
@@ -100,7 +100,7 @@ test("the About page: the story, the team (with a photo) and the values", async 
   await expect(team.getByRole("img", { name: "Ana Reyes, Driver" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 3, name: "Always on time" })).toBeVisible();
 
-  const [row] = await runSql<{ path: string }>(`select value -> 'team' -> 2 -> 'photo' ->> 'path' as path from public.site_content where key = 'about'`);
+  const [row] = await runSql<{ path: string }>(`select value -> 'team' -> 3 -> 'photo' ->> 'path' as path from public.site_content where key = 'about'`);
   expect(row.path).toMatch(/^team\/.+\.jpg$/);
 });
 
