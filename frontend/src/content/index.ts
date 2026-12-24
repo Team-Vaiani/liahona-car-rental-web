@@ -678,7 +678,7 @@ export const content = {
     },
     team: {
       title: "Meet the Team",
-      // Staff can add photos (and change the list) in Website editor → About. Until then each shows a monogram.
+      // Their photos: TEAM_PHOTO_FILES in lib/site-content.ts. Staff can change both in Website editor → About.
       members: [
         { name: "Megan", role: "Chief Executive Officer" },
         { name: "Allen", role: "Chief Financial Officer" },

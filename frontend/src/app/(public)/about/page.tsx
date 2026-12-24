@@ -7,6 +7,7 @@ import { Band, CompassStar, Media, PageHeader, Reveal, Section } from "@/compone
 import { content } from "@/content";
 import { cn } from "@/lib/cn";
 import { buildMetadata } from "@/lib/seo";
+import { groupTeam } from "@/lib/site-content";
 
 const t = content.about;
 
@@ -20,6 +21,9 @@ export const metadata: Metadata = buildMetadata({ ...t.meta, path: "/about" });
  */
 export default async function AboutPage() {
   const { about } = await getSiteContent();
+  const teamCards = groupTeam(about.team);
+  /** Someone shares a photo, so every card takes the wider shape that fits two people. */
+  const shared = teamCards.some((card) => card.members.length > 1);
 
   return (
     <>
@@ -45,42 +49,55 @@ export default async function AboutPage() {
         <Section aria-labelledby="team-heading">
           <div className="flex flex-col gap-8 md:gap-10">
             <h2 id="team-heading">{about.teamTitle}</h2>
-            {/* Phones: compact rows (photo beside the name). From sm: three photos that settle in turn. */}
+            {/* People who share a photo share a card, wide enough for both; otherwise phones get compact rows. */}
             <Reveal
               as="ul"
               className={cn(
-                "grid gap-y-6 sm:gap-x-6 lg:gap-x-10",
-                about.team.length % 4 === 0 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3",
+                "grid gap-y-8 sm:gap-x-6 lg:gap-x-10",
+                shared || teamCards.length % 4 === 0 ? "sm:grid-cols-2" : "sm:grid-cols-3",
+                !shared && teamCards.length % 4 === 0 && "lg:grid-cols-4",
               )}
             >
-              {about.team.map((member, index) => (
+              {teamCards.map(({ photo, members }, index) => (
                 <li
                   key={index}
                   data-reveal-item=""
-                  className="flex items-center gap-4 sm:flex-col sm:items-stretch sm:gap-4"
+                  className={cn("flex gap-4", shared ? "flex-col" : "items-center sm:flex-col sm:items-stretch")}
                 >
-                  {member.photo ? (
+                  {photo ? (
                     <Media
-                      asset={{ src: pictureUrl(member.photo), alt: `${member.name}, ${member.role}`, label: member.name, ratio: "square" }}
-                      sizes="(min-width: 64rem) 25vw, (min-width: 40rem) 33vw, 6rem"
-                      className="w-24 shrink-0 sm:w-auto"
+                      asset={{
+                        src: pictureUrl(photo),
+                        alt: members.map((member) => `${member.name}, ${member.role}`).join("; "),
+                        label: members.map((member) => member.name).join(", "),
+                        ratio: shared ? "photo" : "square",
+                      }}
+                      sizes={shared ? "(min-width: 40rem) 50vw, 100vw" : "(min-width: 64rem) 25vw, (min-width: 40rem) 33vw, 6rem"}
+                      className={shared ? undefined : "w-24 shrink-0 sm:w-auto"}
                       // Uploads come from Supabase Storage, already scaled down.
-                      unoptimized={member.photo.kind === "upload"}
+                      unoptimized={photo.kind === "upload"}
                     />
                   ) : (
                     // No photo yet: the first letter of the name in gold on the logo's navy, instead of an empty frame.
                     <div
                       aria-hidden="true"
-                      className="ink flex aspect-square w-24 shrink-0 items-center justify-center rounded-lg sm:w-auto"
+                      className={cn(
+                        "ink flex shrink-0 items-center justify-center rounded-lg",
+                        shared ? "aspect-photo" : "aspect-square w-24 sm:w-auto",
+                      )}
                     >
                       <span className="font-heading text-4xl font-semibold text-hero-gold sm:text-6xl">
-                        {member.name.trim().charAt(0).toUpperCase()}
+                        {members[0].name.trim().charAt(0).toUpperCase()}
                       </span>
                     </div>
                   )}
-                  <div className="flex flex-col gap-0.5 sm:border-t sm:border-border sm:pt-4">
-                    <p className="font-heading text-lg font-bold tracking-tight md:text-xl">{member.name}</p>
-                    <p className="text-sm text-muted">{member.role}</p>
+                  <div className={cn("flex flex-col gap-4", !shared && "sm:border-t sm:border-border sm:pt-4")}>
+                    {members.map((member, i) => (
+                      <div key={i} className="flex flex-col gap-0.5">
+                        <p className="font-heading text-lg font-bold tracking-tight md:text-xl">{member.name}</p>
+                        <p className="text-sm text-muted">{member.role}</p>
+                      </div>
+                    ))}
                   </div>
                 </li>
               ))}

@@ -124,9 +124,35 @@ const paragraphs = (lines: readonly string[]) => lines.map((line) => `<p>${escap
 const legalBody = (sections: readonly { title: string; body: readonly string[] }[]) =>
   sections.map((section) => `<h2>${escapeHtml(section.title)}</h2>${paragraphs(section.body)}`).join("");
 
-/** The team photos shipped with the website, in the order of content.about.team.members. */
-/** Built-in team photos, one per member in content.about.team (none yet: staff add them in Website editor → About). */
-const TEAM_PHOTO_FILES: string[] = [];
+/**
+ * The team photos shipped with the website, in the order of content.about.team.members. Neighbours with the same
+ * photo share one card on the About page (groupTeam below).
+ */
+const TEAM_PHOTO_FILES: string[] = [
+  "/images/team/megan-allen.webp",
+  "/images/team/megan-allen.webp",
+  "/images/team/peter-erika.webp",
+  "/images/team/peter-erika.webp",
+];
+
+type TeamMember = SiteContent["about"]["team"][number];
+export interface TeamCard {
+  photo: Picture;
+  members: TeamMember[];
+}
+
+const samePicture = (a: Picture, b: Picture) => a !== null && b !== null && JSON.stringify(a) === JSON.stringify(b);
+
+/** The About page's team cards: neighbours who are in the same photo share a card, everyone else gets their own. */
+export function groupTeam(team: TeamMember[]): TeamCard[] {
+  const cards: TeamCard[] = [];
+  for (const member of team) {
+    const last = cards.at(-1);
+    if (last && samePicture(last.photo, member.photo)) last.members.push(member);
+    else cards.push({ photo: member.photo, members: [member] });
+  }
+  return cards;
+}
 
 const [storyLead, ...storyRest] = content.about.story.body;
 
