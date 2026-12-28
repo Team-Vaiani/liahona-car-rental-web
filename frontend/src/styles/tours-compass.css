@@ -106,8 +106,8 @@
   letter-spacing: -0.02em;
   font-weight: 600;
 }
-/* "Keep Scrolling": on top of everything, all the way. The gold line along its foot (--done) is how far the page has come. */
-.journey-more {
+/* Autoplay and Manual: on top of everything, all the way. The gold line along the foot (--done) is how far the page has come. */
+.journey-controls {
   --done: 0;
   position: absolute;
   left: 50%;
@@ -115,29 +115,44 @@
   z-index: 5;
   translate: -50% 0;
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: var(--spacing-control-lg);
-  padding-inline: 1.5rem 1.25rem;
+  gap: 0.25rem;
+  padding: 0.3rem 0.3rem 0.6rem;
   overflow: hidden;
   border: 2px solid var(--hero-gold);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-xl);
   background:
     linear-gradient(var(--hero-gold), var(--hero-gold)) 0 100% / calc(var(--done) * 100%) 0.3rem no-repeat,
     var(--hero-bg);
   box-shadow: var(--shadow-float);
-  font-size: 1.0625rem;
+}
+.journey-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: var(--spacing-control);
+  padding-inline: 1rem;
+  border-radius: calc(var(--radius-xl) - 0.4rem);
   font-weight: 600;
   white-space: nowrap;
   color: var(--hero-ink);
   cursor: pointer;
 }
-.journey-more:not([data-started]) [data-part="more-next"],
-.journey-more[data-started] [data-part="more-start"] {
-  display: none;
+.journey-controls button:hover {
+  background: color-mix(in srgb, var(--hero-ink) 14%, transparent);
 }
-.journey-more-arrow {
-  color: var(--hero-gold);
+.journey-controls button[aria-pressed="true"],
+.journey-controls button[data-active] {
+  background: var(--hero-gold);
+  color: var(--hero-bg-deep);
+}
+.journey-controls button:focus-visible {
+  outline-color: var(--hero-ink);
+  outline-offset: -4px;
+}
+.journey-controls:not([data-started]) [data-part="more-next"],
+.journey-controls[data-started] [data-part="more-start"] {
+  display: none;
 }
 @keyframes journey-more {
   0%,
@@ -294,9 +309,20 @@
     top: 0.25rem;
     gap: 1rem;
   }
-  .journey-more {
-    bottom: 0.5rem;
-    min-height: var(--spacing-control);
+  /* In the photos' corner, clear of the words. The photos' names go above them, out of its way. */
+  .journey-flight figure {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .journey-flight figcaption {
+    margin: 0 0 0.4rem;
+    font-size: 1.125rem;
+  }
+  .journey-controls {
+    left: auto;
+    right: calc(var(--spacing-gutter) + 0.5rem);
+    bottom: 1rem;
+    translate: none;
     font-size: 0.9375rem;
   }
   .journey-panels {
@@ -331,6 +357,9 @@
   .journey-intro {
     gap: 0.85rem;
     max-width: 33rem;
+  }
+  .journey-controls {
+    bottom: 0.75rem;
   }
   .journey-tabs {
     top: 0;
@@ -380,7 +409,7 @@
     position: relative;
     top: 0;
   }
-  .journey-more {
+  .journey-controls {
     display: none;
   }
 }

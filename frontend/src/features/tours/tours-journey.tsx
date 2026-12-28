@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, type CSSProperties } from "react";
-import { Button, ButtonArrow, ChevronDownIcon, CompassStar, Container, Price } from "@/components/ui";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Button, ButtonArrow, ChevronDownIcon, CompassStar, Container, PlayIcon, Price } from "@/components/ui";
 import { content } from "@/content";
 import { runJourney } from "./compass/journey";
 import { journeyLegs } from "./compass/legs";
@@ -25,7 +25,7 @@ export function CompassPicture({ photo, sizes }: { photo: CompassPhoto; sizes: s
 }
 
 /**
- * The top of the Tours page: the headline on navy, and then, as the visitor scrolls, the compass that points the
+ * The top of the Tours page: the headline on navy, and then, as the page scrolls (by itself at first), the compass that points the
  * way to each tour and opens its photos (compass/journey.ts moves it; styles/tours-compass.css has its look).
  *
  * Everything past the headline repeats the list of tours further down the page, so it is hidden from screen readers
@@ -33,7 +33,14 @@ export function CompassPicture({ photo, sizes }: { photo: CompassPhoto; sizes: s
  */
 export function ToursJourney({ tours }: { tours: CompassTour[] }) {
   const trackRef = useRef<HTMLDivElement>(null);
-  useEffect(() => (trackRef.current ? runJourney(trackRef.current, tours) : undefined), [tours]);
+  const journey = useRef<ReturnType<typeof runJourney>>(null);
+  const [playing, setPlaying] = useState(true);
+  useEffect(() => {
+    if (!trackRef.current) return;
+    const running = runJourney(trackRef.current, tours, setPlaying);
+    journey.current = running;
+    return () => running?.stop();
+  }, [tours]);
 
   const length = { "--screens": journeyLegs(tours.map((tour) => tour.photos.length)).total } as CSSProperties;
   return (
@@ -123,12 +130,24 @@ export function ToursJourney({ tours }: { tours: CompassTour[] }) {
           </div>
         ))}
 
-        {/* Tells visitors new to this kind of page to go on, and how far it still goes. A tap does the scrolling for them. */}
-        <button data-part="more" type="button" aria-hidden="true" tabIndex={-1} className="journey-more">
-          <span data-part="more-start">{t.compass.start}</span>
-          <span data-part="more-next">{t.compass.more}</span>
-          <ChevronDownIcon className="journey-more-arrow size-5" />
-        </button>
+        {/* Always in sight: whether the page moves by itself, how far it still goes, and in manual mode a button that scrolls on. */}
+        <div data-part="controls" role="group" aria-label={t.compass.controls} className="journey-controls">
+          <button type="button" aria-pressed={playing} onClick={() => journey.current?.play(true)}>
+            <PlayIcon aria-hidden="true" className="size-4" />
+            {t.compass.autoplay}
+          </button>
+          {playing ? (
+            <button key="manual" type="button" onClick={() => journey.current?.play(false)}>
+              {t.compass.manual}
+            </button>
+          ) : (
+            <button key="more" type="button" data-active="" onClick={() => journey.current?.next()}>
+              <span data-part="more-start">{t.compass.start}</span>
+              <span data-part="more-next">{t.compass.more}</span>
+              <ChevronDownIcon aria-hidden="true" className="journey-more-arrow size-5" />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

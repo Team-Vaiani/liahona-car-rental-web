@@ -709,8 +709,11 @@ export const content = {
     /** The compass that points the way to each tour, here and on the home page (src/features/tours/compass). */
     compass: {
       label: "Tour directions",
-      /** The button at the foot of the screen, there from the headline to the list of tours. */
-      start: "Scroll Down to Start",
+      /** The switch at the foot of the screen, there from the headline to the list of tours. In manual mode it says where to go. */
+      controls: "How the compass moves",
+      autoplay: "Autoplay",
+      manual: "Manual",
+      start: "Scroll Down",
       more: "Keep Scrolling",
       skip: "See All Tours",
       closing: "Where to First?",

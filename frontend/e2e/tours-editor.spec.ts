@@ -63,14 +63,33 @@ test("scrolling the Tours page points the compass to each tour, opens its photo 
   await expect(page.getByRole("heading", { name: site.listTitle })).toBeInViewport();
 });
 
-test("Keep Scrolling stays on screen through the Tours page's compass, and tapping it leads to the list", async ({ page }) => {
+test("the Tours page plays by itself until the visitor scrolls, and Autoplay starts it again", async ({ page }) => {
   await visit(page, "/tours");
-  const more = page.locator('[data-part="more"]');
-  await expect(more).toHaveText(new RegExp(site.compass.start));
-  await expect(more).toBeInViewport();
-  await more.click();
+  const controls = page.getByRole("group", { name: site.compass.controls });
+  const autoplay = controls.getByRole("button", { name: site.compass.autoplay });
+  const scrolled = () => page.evaluate(() => window.scrollY / window.innerHeight);
+  await expect(autoplay).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(scrolled, { timeout: 15_000 }).toBeGreaterThan(0.5);
+
+  await page.mouse.move(400, 300);
+  await page.mouse.wheel(0, 200);
+  await expect(autoplay).toHaveAttribute("aria-pressed", "false");
+  const rest = await scrolled();
+  await page.waitForTimeout(1000);
+  expect(Math.abs((await scrolled()) - rest)).toBeLessThan(0.3);
+
+  await autoplay.click();
+  await expect.poll(scrolled).toBeGreaterThan(rest + 0.5);
+});
+
+test("in manual mode, Keep Scrolling stays on screen through the compass and leads to the list", async ({ page }) => {
+  await visit(page, "/tours");
+  const controls = page.getByRole("group", { name: site.compass.controls });
+  await controls.getByRole("button", { name: site.compass.manual }).click();
+  await controls.getByRole("button", { name: site.compass.start }).click();
   await expect(page.locator('[data-part="panel"]').filter({ hasText: "City Tour" })).toBeVisible();
-  await expect(more.getByText(site.compass.more)).toBeVisible();
+  const more = controls.getByRole("button", { name: site.compass.more });
+  await expect(more).toBeInViewport();
   const { stops } = journeyLegs([10, 1, 1, 1]);
   await page.evaluate((screens) => window.scrollTo(0, screens * window.innerHeight), stops[stops.length - 1] + 0.1);
   await expect(more).toBeInViewport();
@@ -78,7 +97,7 @@ test("Keep Scrolling stays on screen through the Tours page's compass, and tappi
   await expect(page.getByRole("heading", { name: site.listTitle })).toBeInViewport();
   // Gone with the compass: out of sight above, or behind the header.
   const bottomOf = (selector: string) => page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().bottom);
-  await expect.poll(async () => (await bottomOf('[data-part="more"]')) <= (await bottomOf("header"))).toBe(true);
+  await expect.poll(async () => (await bottomOf('[data-part="controls"]')) <= (await bottomOf("header"))).toBe(true);
 });
 
 test("with reduced motion the Tours page goes from its headline straight to the list", async ({ page }) => {
