@@ -46,8 +46,8 @@ interface Pose {
 }
 
 /**
- * The compass, drawn on `canvas`: the logo's star over a chart of Palawan, in the site's navy, gold and cream
- * (read from the design tokens, so it follows the theme). Null in a browser without canvas.
+ * The compass, drawn on `canvas`: the logo's star over a chart of Palawan. Its colours are the --compass-*
+ * properties in styles/tours-compass.css, so it follows the theme. Null in a browser without canvas.
  */
 export function createCompass(canvas: HTMLCanvasElement) {
   const context = canvas.getContext("2d");
@@ -62,7 +62,7 @@ export function createCompass(canvas: HTMLCanvasElement) {
   let centre = { x: 0, y: 0 };
   let now: (Required<Omit<Pose, "x" | "y" | "size">> & { ox: number; oy: number; scale: number }) | null = null;
   let theme: string | undefined;
-  let ink: Record<"navy" | "gold" | "cream" | "head" | "body", string> | null = null;
+  let ink: Record<"face" | "line" | "ink" | "gold" | "shade" | "openShade" | "head" | "body", string> | null = null;
 
   function colours() {
     const mode = document.documentElement.dataset.theme;
@@ -70,7 +70,16 @@ export function createCompass(canvas: HTMLCanvasElement) {
     theme = mode;
     const css = getComputedStyle(canvas);
     const v = (name: string) => css.getPropertyValue(name).trim();
-    ink = { navy: v("--hero-bg"), gold: v("--hero-gold"), cream: v("--hero-ink"), head: v("--font-heading"), body: v("--font-body") };
+    ink = {
+      face: v("--compass-face"),
+      line: v("--compass-line"),
+      ink: v("--compass-ink"),
+      gold: v("--compass-gold"),
+      shade: v("--compass-shade"),
+      openShade: v("--compass-open-shade"),
+      head: v("--font-heading"),
+      body: v("--font-body"),
+    };
     return ink;
   }
 
@@ -111,21 +120,21 @@ export function createCompass(canvas: HTMLCanvasElement) {
       if (chart > 0.001) {
         const wide = Math.sqrt(ZOOM ** dive);
         g.globalAlpha = clamp(chart * 4);
-        g.fillStyle = ink.navy;
+        g.fillStyle = ink.face;
         circle(1);
         g.fill();
         /* The chart: distance rings and the coast, held inside the degrees. */
         g.save();
         circle(0.83);
         g.clip();
-        g.strokeStyle = ink.gold;
+        g.strokeStyle = ink.line;
         g.globalAlpha = 0.32 * chart;
         g.lineWidth = line(1);
         g.setLineDash([line(3), line(6)]);
         for (const km of [50, 100, 200]) { circle(km * KM * mix(0.7, 1, chart)); g.stroke(); }
         g.setLineDash([]);
         g.scale(KM / 10, KM / 10);
-        g.fillStyle = ink.cream;
+        g.fillStyle = ink.ink;
         g.globalAlpha = 0.16 * chart;
         g.fill(LAND);
         g.lineWidth = line(1.2 * wide) / (KM / 10);
@@ -136,7 +145,7 @@ export function createCompass(canvas: HTMLCanvasElement) {
         g.stroke(LAND);
         g.restore();
         /* The degrees, running round from north. */
-        g.strokeStyle = g.fillStyle = ink.gold;
+        g.strokeStyle = g.fillStyle = ink.line;
         g.globalAlpha = 1;
         g.lineWidth = line(1.5);
         circle(0.985, chart);
@@ -155,10 +164,10 @@ export function createCompass(canvas: HTMLCanvasElement) {
         for (let d = 0; d < 360; d += 30) {
           const letter = LETTERS[d];
           g.globalAlpha = clamp((chart * 360 - d) / 30) * (letter ? 1 : 0.85);
-          g.fillStyle = letter ? ink.cream : ink.gold;
+          g.fillStyle = letter ? ink.ink : ink.line;
           text(letter || String(d), at(d, 0.86), letter ? 0.075 : 0.036, letter ? 600 : 500);
         }
-        g.fillStyle = ink.gold;
+        g.fillStyle = ink.line;
         for (const km of s < 180 ? [200] : [100, 200]) { g.globalAlpha = 0.8 * chart; text(`${km} km`, [km * KM * 0.72, km * KM * 0.695], 0.028, 500); }
         /* A sweep of light trails the star while it turns. */
         const glow = Math.min(0.5, Math.abs(now.speed) / 260) * chart;
@@ -179,11 +188,12 @@ export function createCompass(canvas: HTMLCanvasElement) {
       g.save();
       g.rotate(now.angle * rad);
       g.scale(now.star, now.star);
+      // Alone on the navy headline the star needs its light shade; on the chart it has the chart's.
       g.globalAlpha = 1;
-      g.fillStyle = ink.navy;
+      g.fillStyle = ink.openShade;
       g.fill(SHADE);
-      g.globalAlpha = 0.45;
-      g.fillStyle = ink.cream;
+      g.globalAlpha = clamp(chart * 4);
+      g.fillStyle = ink.shade;
       g.fill(SHADE);
       g.globalAlpha = 1;
       g.fillStyle = ink.gold;
@@ -195,7 +205,7 @@ export function createCompass(canvas: HTMLCanvasElement) {
         const ex = place.x * KM * mark;
         const ey = place.y * KM * mark;
         g.globalAlpha = mark;
-        g.fillStyle = g.strokeStyle = ink.cream;
+        g.fillStyle = g.strokeStyle = ink.ink;
         if (place.x || place.y) {
           g.lineWidth = line(2);
           g.setLineDash([line(2), line(6)]);

@@ -3,6 +3,13 @@
  * src/features/tours/compass/journey.ts) and the small one on the home page (.tour-compass, by home-panel.ts).
  */
 .compass-canvas {
+  /* What compass.ts draws with: on navy (the home page's panel, and dark mode)… */
+  --compass-face: var(--hero-bg);
+  --compass-line: var(--hero-gold);
+  --compass-ink: var(--hero-ink);
+  --compass-gold: var(--hero-gold);
+  --compass-open-shade: color-mix(in srgb, var(--hero-ink) 45%, var(--hero-bg));
+  --compass-shade: var(--compass-open-shade);
   position: absolute;
   inset: 0;
   width: 100%;
@@ -10,6 +17,13 @@
   pointer-events: none;
   opacity: 0;
   transition: opacity 1s;
+}
+/* …and on the light page: a light face, and the star in gold and navy, as in the logo. */
+:root:not([data-theme="dark"]) .journey .compass-canvas {
+  --compass-face: var(--card);
+  --compass-line: var(--price);
+  --compass-ink: var(--text-primary);
+  --compass-shade: var(--text-primary);
 }
 [data-ready] .compass-canvas {
   opacity: 1;
