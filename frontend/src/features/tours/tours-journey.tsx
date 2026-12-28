@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { Button, ButtonArrow, CompassStar, Container, Price } from "@/components/ui";
+import { Button, ButtonArrow, ChevronDownIcon, CompassStar, Container, Price } from "@/components/ui";
 import { content } from "@/content";
 import { runJourney } from "./compass/journey";
 import { journeyLegs } from "./compass/legs";
@@ -91,9 +91,6 @@ export function ToursJourney({ tours }: { tours: CompassTour[] }) {
                 {t.title}
               </h1>
               <p className="text-lg text-hero-muted">{t.subtitle}</p>
-              <p aria-hidden="true" className="journey-hint text-hero-ink">
-                {t.compass.hint}
-              </p>
               <p>
                 <a href={`#${TOUR_LIST_ID}`} className="inline-flex min-h-control items-center font-semibold text-hero-gold underline-offset-4">
                   {t.compass.skip}
@@ -125,6 +122,13 @@ export function ToursJourney({ tours }: { tours: CompassTour[] }) {
             )}
           </div>
         ))}
+
+        {/* Tells visitors new to this kind of page to go on, and how far it still goes. A tap does the scrolling for them. */}
+        <button data-part="more" type="button" aria-hidden="true" tabIndex={-1} className="journey-more">
+          <span data-part="more-start">{t.compass.start}</span>
+          <span data-part="more-next">{t.compass.more}</span>
+          <ChevronDownIcon className="journey-more-arrow size-5" />
+        </button>
       </div>
     </div>
   );
