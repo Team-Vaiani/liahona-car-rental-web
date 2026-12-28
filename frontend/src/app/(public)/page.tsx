@@ -10,7 +10,8 @@ import Link from "next/link";
 import { ArrowLink, Band, Button, ButtonArrow, CheckIcon, CompassStar, Container, Section, SectionHeading } from "@/components/ui";
 import { content } from "@/content";
 import { PublicReviews } from "@/features/reviews/components/public-reviews";
-import { TourPreviews } from "@/features/tours/tour-previews";
+import { compassTour } from "@/features/tours/compass/places";
+import { TourCompass } from "@/features/tours/tour-compass";
 import { FeaturedVehicles } from "@/features/vehicles/components/featured-vehicles";
 import { QuickSearch } from "@/features/search/quick-search";
 import { plainText } from "@/lib/rich-text";
@@ -89,7 +90,7 @@ export default async function HomePage() {
         </Container>
       </section>
 
-      {/* Tours: a navy panel straight after the hero, its photos moving past in 3D (the compass star until there are tours). */}
+      {/* Tours: a navy panel straight after the hero, with the compass pointing to each tour in turn (a still star until there are tours). */}
       <Section aria-labelledby="tours-panel-heading" className="pb-0 md:pb-0">
         <div className="ink relative isolate overflow-hidden rounded-xl px-6 py-12 md:px-12 md:py-16">
           {tours.length === 0 && (
@@ -116,7 +117,7 @@ export default async function HomePage() {
                 </Button>
               </div>
             </div>
-            <TourPreviews tours={tours} className="lg:col-span-7" />
+            {tours.length > 0 && <TourCompass tours={tours.map(compassTour)} className="lg:col-span-7" />}
           </div>
         </div>
       </Section>
