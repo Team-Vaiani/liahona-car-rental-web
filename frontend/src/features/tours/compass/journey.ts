@@ -1,3 +1,4 @@
+import { createAutoplay } from "./autoplay";
 import { createCompass, LETTERS } from "./compass";
 import { journeyLegs } from "./legs";
 import { clamp, ease, mix, Needle, REDUCED_MOTION, span, whileOnScreen } from "./motion";
@@ -8,9 +9,9 @@ import { TOUR_LIST_ID } from "../links";
  * Runs the Tours page's opening (tours-journey.tsx): scrolling carries the compass from the navy headline to each
  * tour in turn. The star swings to the tour's direction, the view closes in on the place, its photos open, and it
  * swings on to the next. With reduced motion the page shows only the opening, with the star at rest (tours-compass.css).
- * Returns how to stop it.
+ * It scrolls by itself until the visitor takes over (autoplay.ts); `onPlaying` hears when that changes.
  */
-export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; photos: unknown[] })[]) {
+export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; photos: unknown[] })[], onPlaying: (playing: boolean) => void) {
   const find = <T extends HTMLElement>(part: string) => track.querySelector<T>(`[data-part="${part}"]`)!;
   const all = <T extends HTMLElement>(part: string) => Array.from(track.querySelectorAll<T>(`[data-part="${part}"]`));
   const stage = find("stage");
@@ -22,13 +23,13 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
   const views = all("view");
   const panels = all("panel");
   const closing = find("closing");
-  const more = find("more");
+  const controls = find("controls");
   const tabs = Array.from(names.children) as HTMLElement[];
   const header = document.querySelector<HTMLElement>("header");
   const flights = views.map((view) => Array.from(view.querySelectorAll<HTMLElement>("figure")));
 
   const compass = createCompass(canvas);
-  if (!compass) return () => {};
+  if (!compass) return null;
   const still = window.matchMedia(REDUCED_MOTION);
   const upright = window.matchMedia("(max-width: 1023px) and (max-aspect-ratio: 1/1)");
   const needle = new Needle();
@@ -45,6 +46,21 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
   let reached: number | null = null;
   let currentTab = -2;
 
+  const autoplay = createAutoplay({
+    stage,
+    controls,
+    position: () => -top() / screen(),
+    scrollTo: (s) => window.scrollTo({ top: window.scrollY + top() + s * screen(), behavior: "instant" }),
+    // Slower while there are photos to look at.
+    pace(s) {
+      const n = legs.findIndex(({ open, close }) => s > open - 0.2 && s < close);
+      return n < 0 ? 0.5 : tours[n].photos.length > 1 ? 0.25 : 0.3;
+    },
+    end: OUTRO + 0.2,
+    onEnd: () => toList(),
+    onChange: onPlaying,
+  });
+
   function resize() {
     headerHeight = header?.offsetHeight ?? 0;
     track.style.setProperty("--head", `${headerHeight}px`);
@@ -55,7 +71,10 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
     const { left, right } = side.getBoundingClientRect();
     if (phone) {
       const y = names.offsetHeight + 12;
-      box = { x: left - outer, y, w: right - left, h: Math.max(150, Math.min(H * 0.54, H - 350) - y) };
+      // Whatever the longest tour's words and the buttons at the foot leave free.
+      const words = Math.max(...panels.map((panel) => panel.offsetHeight), closing.offsetHeight);
+      const foot = H - controls.offsetTop;
+      box = { x: left - outer, y, w: right - left, h: Math.max(120, Math.min(H * 0.54, H - words - foot - 32) - y) };
     } else {
       const w = (right - left) * 0.62;
       const gap = H < 420 ? 12 : 28;
@@ -66,6 +85,7 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
     const k = Math.min(devicePixelRatio, 2);
     tape.width = tape.clientWidth * k;
     tape.height = tape.clientHeight * k;
+    autoplay.resync();
   }
 
   const screen = () => (track.offsetHeight - H) / TOTAL;
@@ -81,6 +101,7 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
 
   function frame(time: number, dt: number) {
     const calm = still.matches;
+    if (!calm) autoplay.tick(dt);
     const goal = calm ? 0 : clamp(-top() / screen(), 0, TOTAL);
     // Coming back to the page half way down starts there, instead of racing through the tours.
     reached = reached === null || calm ? goal : mix(reached, goal, 1 - Math.exp(-dt * 8));
@@ -101,8 +122,8 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
         ? ease(span(s, mix(leg.dive, leg.open, 0.45), leg.open + 0.05))
         : 1 - ease(span(s, leg.close, mix(leg.close, leg.end, 0.62)));
 
-    more.style.setProperty("--done", (s / TOTAL).toFixed(4));
-    more.toggleAttribute("data-started", s > 0.3);
+    controls.style.setProperty("--done", (s / TOTAL).toFixed(4));
+    controls.toggleAttribute("data-started", s > 0.3);
 
     // Leaving a tour, the star already turns to the next one, and to north after the last.
     const leaving = !outro && s > mix(leg.close, leg.end, 0.45);
@@ -240,12 +261,14 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
     scrollToScreen(legs[tabs.indexOf(event.currentTarget as HTMLElement)].start + 0.3);
   }
 
+  const toList = () => document.getElementById(TOUR_LIST_ID)?.scrollIntoView({ behavior: "smooth" });
+
   /** "Keep Scrolling" scrolls to the next thing to see, and from the last one to the list of tours. */
   function onMore() {
     const s = -top() / screen();
     const next = stops.find((stop) => stop > s + 0.05);
     if (next) scrollToScreen(next);
-    else document.getElementById(TOUR_LIST_ID)?.scrollIntoView({ behavior: "smooth" });
+    else toList();
   }
 
   /** Tabbing back to the link in the opening brings the opening back into view. */
@@ -254,7 +277,6 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
   }
 
   tabs.forEach((button) => button.addEventListener("click", onTab));
-  more.addEventListener("click", onMore);
   cover.addEventListener("focusin", onCoverFocus);
   const sizes = new ResizeObserver(resize);
   sizes.observe(stage);
@@ -262,11 +284,17 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
   resize();
   track.dataset.ready = "";
   const stop = whileOnScreen(track, frame);
-  return () => {
-    stop();
-    sizes.disconnect();
-    tabs.forEach((button) => button.removeEventListener("click", onTab));
-    more.removeEventListener("click", onMore);
-    cover.removeEventListener("focusin", onCoverFocus);
+  return {
+    /** Autoplay on or off. */
+    play: autoplay.set,
+    /** "Keep Scrolling" was tapped. */
+    next: onMore,
+    stop() {
+      stop();
+      autoplay.stop();
+      sizes.disconnect();
+      tabs.forEach((button) => button.removeEventListener("click", onTab));
+      cover.removeEventListener("focusin", onCoverFocus);
+    },
   };
 }
