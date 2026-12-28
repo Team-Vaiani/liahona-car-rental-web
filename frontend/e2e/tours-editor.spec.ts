@@ -76,7 +76,9 @@ test("Keep Scrolling stays on screen through the Tours page's compass, and tappi
   await expect(more).toBeInViewport();
   await more.click();
   await expect(page.getByRole("heading", { name: site.listTitle })).toBeInViewport();
-  await expect(more).not.toBeInViewport();
+  // Gone with the compass: out of sight above, or behind the header.
+  const bottomOf = (selector: string) => page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().bottom);
+  await expect.poll(async () => (await bottomOf('[data-part="more"]')) <= (await bottomOf("header"))).toBe(true);
 });
 
 test("with reduced motion the Tours page goes from its headline straight to the list", async ({ page }) => {
