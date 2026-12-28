@@ -295,6 +295,19 @@
   line-height: 1.2;
   color: var(--hero-ink);
 }
+/* On the light page the frame stays as light as the compass it opens from. */
+:root:not([data-theme="dark"]) .journey-flight {
+  background: var(--card);
+}
+:root:not([data-theme="dark"]) .journey-flight::before {
+  display: none;
+}
+:root:not([data-theme="dark"]) .journey-photo {
+  box-shadow: 0 24px 48px color-mix(in srgb, var(--text-primary) 28%, transparent);
+}
+:root:not([data-theme="dark"]) .journey-flight figcaption {
+  color: var(--text-primary);
+}
 
 /* Phones on their side */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
