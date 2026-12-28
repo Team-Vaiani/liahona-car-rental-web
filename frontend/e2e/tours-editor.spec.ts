@@ -63,6 +63,24 @@ test("scrolling the Tours page points the compass to each tour, opens its photo 
   await expect(page.getByRole("heading", { name: site.listTitle })).toBeInViewport();
 });
 
+test("Keep Scrolling stays on screen through the Tours page's compass, and tapping it leads to the list", async ({ page }) => {
+  await visit(page, "/tours");
+  const more = page.locator('[data-part="more"]');
+  await expect(more).toHaveText(new RegExp(site.compass.start));
+  await expect(more).toBeInViewport();
+  await more.click();
+  await expect(page.locator('[data-part="panel"]').filter({ hasText: "City Tour" })).toBeVisible();
+  await expect(more.getByText(site.compass.more)).toBeVisible();
+  const { stops } = journeyLegs([10, 1, 1, 1]);
+  await page.evaluate((screens) => window.scrollTo(0, screens * window.innerHeight), stops[stops.length - 1] + 0.1);
+  await expect(more).toBeInViewport();
+  await more.click();
+  await expect(page.getByRole("heading", { name: site.listTitle })).toBeInViewport();
+  // Gone with the compass: out of sight above, or behind the header.
+  const bottomOf = (selector: string) => page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().bottom);
+  await expect.poll(async () => (await bottomOf('[data-part="more"]')) <= (await bottomOf("header"))).toBe(true);
+});
+
 test("with reduced motion the Tours page goes from its headline straight to the list", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await visit(page, "/tours");

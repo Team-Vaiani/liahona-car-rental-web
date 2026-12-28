@@ -27,5 +27,11 @@ export function journeyLegs(photoCounts: number[]) {
     at = close + BACK;
     return { start, dive: start + HOLD, open, close, end: at };
   });
-  return { legs, outro: at + 0.3, total: at + 0.75 };
+  const outro = at + 0.3;
+  // Where "Keep Scrolling" goes, tap by tap: each tour's direction, each of its photos, and the closing list.
+  const stops = legs.flatMap(({ start, open, close }, n) => {
+    const count = photoCounts[n];
+    return [start + 0.4, ...Array.from({ length: count }, (_, i) => open + ((i + 0.5) / count) * (close - open))];
+  });
+  return { legs, outro, total: at + 0.75, stops: [...stops, outro + 0.2] };
 }

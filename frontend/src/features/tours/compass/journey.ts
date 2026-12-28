@@ -2,6 +2,7 @@ import { createCompass, LETTERS } from "./compass";
 import { journeyLegs } from "./legs";
 import { clamp, ease, mix, Needle, REDUCED_MOTION, span, whileOnScreen } from "./motion";
 import type { Spot } from "./places";
+import { TOUR_LIST_ID } from "../links";
 
 /**
  * Runs the Tours page's opening (tours-journey.tsx): scrolling carries the compass from the navy headline to each
@@ -21,6 +22,7 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
   const views = all("view");
   const panels = all("panel");
   const closing = find("closing");
+  const more = find("more");
   const tabs = Array.from(names.children) as HTMLElement[];
   const header = document.querySelector<HTMLElement>("header");
   const flights = views.map((view) => Array.from(view.querySelectorAll<HTMLElement>("figure")));
@@ -30,7 +32,7 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
   const still = window.matchMedia(REDUCED_MOTION);
   const upright = window.matchMedia("(max-width: 1023px) and (max-aspect-ratio: 1/1)");
   const needle = new Needle();
-  const { legs, outro: OUTRO, total: TOTAL } = journeyLegs(tours.map((tour) => tour.photos.length));
+  const { legs, outro: OUTRO, total: TOTAL, stops } = journeyLegs(tours.map((tour) => tour.photos.length));
   const last = legs[legs.length - 1];
 
   let W = 0;
@@ -53,7 +55,7 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
     const { left, right } = side.getBoundingClientRect();
     if (phone) {
       const y = names.offsetHeight + 12;
-      box = { x: left - outer, y, w: right - left, h: Math.max(180, Math.min(H * 0.54, H - 290) - y) };
+      box = { x: left - outer, y, w: right - left, h: Math.max(150, Math.min(H * 0.54, H - 350) - y) };
     } else {
       const w = (right - left) * 0.62;
       const gap = H < 420 ? 12 : 28;
@@ -98,6 +100,9 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
       : opening
         ? ease(span(s, mix(leg.dive, leg.open, 0.45), leg.open + 0.05))
         : 1 - ease(span(s, leg.close, mix(leg.close, leg.end, 0.62)));
+
+    more.style.setProperty("--done", (s / TOTAL).toFixed(4));
+    more.toggleAttribute("data-started", s > 0.3);
 
     // Leaving a tour, the star already turns to the next one, and to north after the last.
     const leaving = !outro && s > mix(leg.close, leg.end, 0.45);
@@ -229,9 +234,18 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
     g.fillText(`${Math.round(degrees) % 360}°`, w / 2 + 3, h - 20);
   }
 
+  const scrollToScreen = (s: number) => window.scrollTo({ top: window.scrollY + top() + s * screen(), behavior: "smooth" });
+
   function onTab(event: Event) {
-    const n = tabs.indexOf(event.currentTarget as HTMLElement);
-    window.scrollTo({ top: window.scrollY + top() + (legs[n].start + 0.3) * screen(), behavior: "smooth" });
+    scrollToScreen(legs[tabs.indexOf(event.currentTarget as HTMLElement)].start + 0.3);
+  }
+
+  /** "Keep Scrolling" scrolls to the next thing to see, and from the last one to the list of tours. */
+  function onMore() {
+    const s = -top() / screen();
+    const next = stops.find((stop) => stop > s + 0.05);
+    if (next) scrollToScreen(next);
+    else document.getElementById(TOUR_LIST_ID)?.scrollIntoView({ behavior: "smooth" });
   }
 
   /** Tabbing back to the link in the opening brings the opening back into view. */
@@ -240,6 +254,7 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
   }
 
   tabs.forEach((button) => button.addEventListener("click", onTab));
+  more.addEventListener("click", onMore);
   cover.addEventListener("focusin", onCoverFocus);
   const sizes = new ResizeObserver(resize);
   sizes.observe(stage);
@@ -251,6 +266,7 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
     stop();
     sizes.disconnect();
     tabs.forEach((button) => button.removeEventListener("click", onTab));
+    more.removeEventListener("click", onMore);
     cover.removeEventListener("focusin", onCoverFocus);
   };
 }
