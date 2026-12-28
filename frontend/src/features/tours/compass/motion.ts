@@ -30,8 +30,8 @@ export class Needle {
   }
 }
 
-/** Calls `frame` before every repaint while `element` is on screen. Returns how to stop. */
-export function whileOnScreen(element: Element, frame: (time: number, dt: number) => void) {
+/** Calls `frame` before every repaint while `element` is on screen, and `onLeave` when it goes. Returns how to stop. */
+export function whileOnScreen(element: Element, frame: (time: number, dt: number) => void, onLeave?: () => void) {
   let request = 0;
   let last = 0;
   const tick = (now: number) => {
@@ -44,6 +44,7 @@ export function whileOnScreen(element: Element, frame: (time: number, dt: number
   const observer = new IntersectionObserver(([entry]) => {
     cancelAnimationFrame(request);
     if (entry.isIntersecting) request = requestAnimationFrame(tick);
+    else onLeave?.();
   });
   observer.observe(element);
   return () => {

@@ -283,7 +283,11 @@ export function runJourney(track: HTMLElement, tours: (Spot & { known: boolean; 
   if (header) sizes.observe(header);
   resize();
   track.dataset.ready = "";
-  const stop = whileOnScreen(track, frame);
+  const stop = whileOnScreen(track, frame, () => {
+    // Jumped past it: go straight to where the page is, rather than stop between two photos.
+    reached = null;
+    frame(performance.now() / 1000, 0);
+  });
   return {
     /** Autoplay on or off. */
     play: autoplay.set,
