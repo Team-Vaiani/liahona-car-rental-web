@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "./test";
 import { content } from "../src/content";
-import { journeyLegs } from "../src/features/tours/compass/legs";
 import { runSql } from "./db";
 import { expectNoA11yViolations, loginAs, SAMPLE_PHOTO_BUFFER, visit } from "./helpers";
 
@@ -35,48 +34,6 @@ test("the Tours page lists the four tours, and a tour's button starts the contac
   // A tour that is not listed starts a general tour request.
   await visit(page, "/contact?tour=no-such-tour");
   await expect(page.getByRole("textbox", { name: content.contact.form.message })).toHaveValue(site.contactMessage);
-});
-
-/** Scrolls the Tours page's compass to a tour, `into` screens after the star starts turning to it. */
-async function scrollJourney(page: Page, tour: number, into: number) {
-  const { legs } = journeyLegs([10, 1, 1, 1]);
-  await page.evaluate((screens) => window.scrollTo(0, screens * window.innerHeight), legs[tour].start + into);
-}
-
-test("scrolling the Tours page points the compass to each tour, opens its photo and ends at the list", async ({ page }) => {
-  await visit(page, "/tours");
-  const panel = (name: string) => page.locator('[data-part="panel"]').filter({ hasText: name });
-  await expect(panel("El Nido")).toBeHidden();
-  await scrollJourney(page, 1, 0.4);
-  await expect(panel("El Nido")).toBeVisible();
-  await expect(panel("El Nido")).toContainText(site.compass.where(site.compass.direction(24, "north-northeast"), 175));
-  const photo = page.locator('[data-part="view"]').nth(1);
-  await expect(photo).toBeHidden();
-  await scrollJourney(page, 1, 1.6);
-  await expect(photo).toBeVisible();
-  await scrollJourney(page, 3, 0.4);
-  await expect(panel("Balabac")).toContainText("southwest");
-
-  // The link at the top skips all of it.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.getByRole("link", { name: site.compass.skip }).click();
-  await expect(page.getByRole("heading", { name: site.listTitle })).toBeInViewport();
-});
-
-test("with reduced motion the Tours page goes from its headline straight to the list", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await visit(page, "/tours");
-  const top = await page.getByRole("heading", { name: site.listTitle }).evaluate((el) => el.getBoundingClientRect().top / window.innerHeight);
-  expect(top).toBeLessThan(1.3);
-});
-
-test("the home page's compass goes to a tour and stays on it", async ({ page }) => {
-  await visit(page, "/");
-  const compass = page.getByRole("group", { name: site.compass.label });
-  await compass.getByRole("button", { name: "Balabac" }).click();
-  await expect(compass.getByRole("img", { name: /Balabac/ })).toBeVisible();
-  await expect(compass.getByText("224° southwest of Puerto Princesa")).toBeVisible();
-  await expect(compass.getByRole("button", { name: site.compass.play })).toBeVisible();
 });
 
 test("on a phone the city tour's places are a carousel", async ({ page }) => {

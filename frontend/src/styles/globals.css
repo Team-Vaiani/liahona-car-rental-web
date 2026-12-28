@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "./tokens.css";
-@import "./tours-compass.css";
 
 /* "dark:" utilities follow the theme toggle (data-theme), not only the system setting. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .ink, .ink *));

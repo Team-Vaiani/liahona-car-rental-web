@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Button, ChevronLeftIcon, ChevronRightIcon, CompassStar, PauseIcon, PlayIcon } from "@/components/ui";
 import { content } from "@/content";
@@ -10,6 +11,8 @@ const t = content.tours.carousel;
 
 export interface FlowPhoto {
   title: string;
+  /** A second line under the title, e.g. the tour a place belongs to. */
+  detail?: string;
   /** Null shows the brand's compass star. */
   src: string | null;
   alt: string;
@@ -35,11 +38,14 @@ const mod = (value: number, n: number) => ((value % n) + n) % n;
 export function PhotoFlow({
   label,
   photos,
+  href,
   sizes,
   className,
 }: {
   label: string;
   photos: FlowPhoto[];
+  /** Where the photo in front leads, if anywhere. */
+  href?: string;
   sizes: string;
   className?: string;
 }) {
@@ -281,6 +287,11 @@ export function PhotoFlow({
               <span aria-hidden="true" className="photo-flow-shade" />
               <span aria-hidden="true" className="photo-sheen" />
               <span aria-hidden="true" className="photo-flow-marks" />
+              {href && i === front && (
+                <Link href={href} draggable={false} className="absolute inset-0">
+                  <span className="sr-only">{photo.title}</span>
+                </Link>
+              )}
             </li>
           ))}
         </ul>
@@ -292,6 +303,7 @@ export function PhotoFlow({
           <div key={front} className="photo-flow-caption">
             <p className="truncate text-lg leading-snug font-semibold">{current.title}</p>
             <p className="text-sm text-muted tabular-nums">
+              {current.detail && `${current.detail} · `}
               {t.position(front + 1, count)}
             </p>
           </div>

@@ -3,11 +3,13 @@ import { pictureUrl } from "@/api/site-content";
 import { Button, ButtonArrow, Card, CompassStar, Media, Price } from "@/components/ui";
 import { content } from "@/content";
 import { cn } from "@/lib/cn";
-import { askHref } from "./links";
 import { PhotoFlow } from "./photo-flow";
 import type { Tour, TourPhoto as Photo } from "@/types";
 
 const t = content.tours;
+
+/** Opens the contact form with a request for this tour already started. */
+const askHref = (tour: Tour) => `/contact?tour=${encodeURIComponent(tour.slug)}`;
 
 /** A tour photo, or the brand's navy with the compass star until there is one. */
 function TourPhoto({ photo, name, sizes, className }: { photo: Photo | null; name: string; sizes: string; className?: string }) {
@@ -36,7 +38,7 @@ function TourPrice({ tour }: { tour: Tour }) {
 function AskButton({ tour, className }: { tour: Tour; className?: string }) {
   return (
     <Button asChild className={className}>
-      <Link href={askHref(tour.slug)} aria-label={t.askLabel(tour.name)}>
+      <Link href={askHref(tour)} aria-label={t.askLabel(tour.name)}>
         {t.ask}
         <ButtonArrow />
       </Link>
