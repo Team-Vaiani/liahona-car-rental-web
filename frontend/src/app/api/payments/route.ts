@@ -111,8 +111,9 @@ export async function POST(request: NextRequest) {
       proof_path: proofPath,
     });
     if (reported.error) {
-      await files.remove([proofPath]);
       const error = toApiError(reported.error);
+      // Refused: nothing was saved. Without a clear answer the payment may be saved, so the picture stays.
+      if (error.code !== "unknown") await files.remove([proofPath]);
       return fail(error.message, error.status, error.code);
     }
     return NextResponse.json({ status: "reported", booking: reported.data });

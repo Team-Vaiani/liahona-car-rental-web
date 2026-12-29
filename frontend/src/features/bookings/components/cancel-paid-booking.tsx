@@ -113,6 +113,11 @@ export function CancelPaidBooking({ details, onClose }: { details: BookingDetail
             {describe(quote.data, byHand)}
           </p>
         )}
+        {quote.data && quote.data.amount > 0 && details.payment?.status === "processing" && (
+          <Alert variant="warning" title={t.notChecked}>
+            {t.notCheckedHint}
+          </Alert>
+        )}
         {quote.isError && <Alert variant="danger" title={t.quoteError} />}
 
         {kind === "company" && <QuickReasons reasons={quickReasons} onPick={setReason} />}

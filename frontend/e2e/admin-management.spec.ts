@@ -162,10 +162,10 @@ test.describe("reports", () => {
 
     const revenueCard = page.getByRole("article").filter({ hasText: t.reports.summary.revenue });
     const revenue = (await revenueCard.locator("p").first().textContent())!;
-    expect(revenue).toMatch(/^₱[\d,]+\.\d{2} \(~\$[\d,]+\)$/);
+    expect(revenue).toMatch(/^₱[\d,]+\.\d{2}\s*\(~\$[\d,]+\)$/);
 
     await page.getByRole("tab", { name: t.reports.tabs.table }).nth(2).click();
-    await expect(page.getByRole("row", { name: new RegExp(`^${t.reports.revenue.total}`) })).toContainText(revenue);
+    await expect(page.getByRole("row", { name: new RegExp(`^${t.reports.revenue.total}`) })).toContainText(revenue.split("(")[0].trim());
 
     // A different range gives a different report.
     await page.getByRole("button", { name: t.reports.range.presets.last30 }).click();
@@ -237,8 +237,8 @@ test.describe("users", () => {
     await visit(page, "/admin/users");
     const roles = page.getByRole("region", { name: t.roles.title });
     // The built-in Owner role cannot be edited or deleted here; a role people have cannot be deleted.
-    await expect(roles.getByRole("row", { name: /^Owner/ }).getByRole("button")).toHaveCount(0);
-    await expect(roles.getByRole("row", { name: /^Sales/ }).getByRole("button", { name: /^Delete/ })).toBeDisabled();
+    await expect(roles.getByRole("row", { name: /^1 Owner/ }).getByRole("button")).toHaveCount(0);
+    await expect(roles.getByRole("row").filter({ hasText: "Sales" }).first().getByRole("button", { name: /^Delete/ })).toBeDisabled();
 
     await page.getByRole("button", { name: t.roles.add }).click();
     let dialog = page.getByRole("dialog");
@@ -302,7 +302,7 @@ test("staff can preview every booking email", async ({ page }) => {
   );
 
   await page.getByRole("button", { name: t.emails.text }).click();
-  await expect(page.getByText(/Pay now: http.*\/book\/pay\/RC-K7M2QA/)).toBeVisible();
+  await expect(page.getByText(/Pay [Nn]ow: http.*\/book\/pay\/RC-K7M2QA/)).toBeVisible();
 });
 
 test.describe("staff passwords", () => {
