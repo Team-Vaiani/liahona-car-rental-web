@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Alert, Button } from "@/components/ui";
 import { content } from "@/content";
+import { ONLINE_PAYMENTS } from "@/lib/site";
 import { useBookingQuote } from "../hooks/use-booking-quote";
 import { useStepGuard } from "../hooks/use-step-guard";
 import { useSubmitStep } from "../hooks/use-submit-step";
@@ -34,6 +35,7 @@ export function SubmitStep() {
   if (!ready || !quote) return <StepSkeleton />;
   // A booking with a driver asks for no documents, so the words leave them out.
   const words = quote.withDriver ? { ...t, ...t.noDocuments } : t;
+  const steps = ONLINE_PAYMENTS ? words.steps : [t.offline.firstStep, ...words.steps.slice(1)];
 
   function onSend() {
     if (!accepted) {
@@ -62,7 +64,7 @@ export function SubmitStep() {
             {t.stepsTitle}
           </h2>
           <ol className="ledger">
-            {words.steps.map((step, index) => (
+            {steps.map((step, index) => (
               <li key={step} className="flex items-baseline gap-4 py-3">
                 <span
                   aria-hidden="true"
@@ -100,7 +102,7 @@ export function SubmitStep() {
 
         <StepActions backHref={previousStepPath("submit")}>
           <Button size="lg" variant="accent" loading={request.isBusy} onClick={onSend}>
-            {t.send}
+            {ONLINE_PAYMENTS ? t.send : t.offline.send}
           </Button>
         </StepActions>
       </div>

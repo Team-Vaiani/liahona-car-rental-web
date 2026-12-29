@@ -4,6 +4,8 @@ import { content } from "@/content";
 import { formatCurrency } from "@/lib/currency";
 import type { PaymentPlan, QrMethod } from "@/lib/constants";
 import { splitDownPayment } from "@/lib/pricing";
+import { ONLINE_PAYMENTS } from "@/lib/site";
+import { phoneHref, phoneNumbers } from "@/lib/site-content";
 import type { PayBookingState } from "../hooks/use-pay-booking";
 import { ManualPayment } from "./manual-payment";
 
@@ -51,9 +53,9 @@ function QrFallback({ amount, payment }: { amount: number; payment: PayBookingSt
     <section aria-labelledby="qr-fallback-heading" className="flex flex-col gap-5 rounded-md border border-border p-4 md:p-6">
       <div className="flex flex-col gap-1">
         <h2 id="qr-fallback-heading" className="text-lg">
-          {t.qrFallback.title}
+          {ONLINE_PAYMENTS ? t.qrFallback.title : t.offline.qrTitle}
         </h2>
-        <p className="text-sm text-muted">{t.qrFallback.description}</p>
+        <p className="text-sm text-muted">{ONLINE_PAYMENTS ? t.qrFallback.description : t.offline.qrDescription}</p>
       </div>
 
       {payment.qrMethods.length > 1 && (
@@ -156,8 +158,31 @@ function errorFor(code: string) {
   return code in t.errors ? t.errors[code as keyof typeof t.errors] : t.errors.unknown;
 }
 
+/** Online payments are off and there is no QR code to scan: how to reach us to arrange the payment. */
+function ContactToPay({ reference, phone }: { reference: string; phone: string }) {
+  return (
+    <Alert variant="info" title={t.offline.contactTitle}>
+      <p>{t.offline.contactBody(reference.toUpperCase())}</p>
+      <ul className="mt-2 flex flex-col gap-1">
+        {phoneNumbers(phone).map((number) => (
+          <li key={number}>
+            <a href={phoneHref(number)} className="font-semibold underline underline-offset-4">
+              {number}
+            </a>
+          </li>
+        ))}
+        <li>
+          <a href={`mailto:${content.site.email}`} className="font-semibold break-all underline underline-offset-4">
+            {content.site.email}
+          </a>
+        </li>
+      </ul>
+    </Alert>
+  );
+}
+
 /** Choosing the down payment or paying in full, and paying, on the pay page (right after the booking request is saved). */
-export function PaymentForm({ total, payment }: { total: number; payment: PayBookingState }) {
+export function PaymentForm({ total, payment, phone }: { total: number; payment: PayBookingState; phone: string }) {
   const [accepted, setAccepted] = useState(false);
   const [showTermsError, setShowTermsError] = useState(false);
   const [showPlanError, setShowPlanError] = useState(false);
@@ -194,6 +219,8 @@ export function PaymentForm({ total, payment }: { total: number; payment: PayBoo
     );
   }
 
+  if (!ONLINE_PAYMENTS && payment.qrMethods.length === 0) return <ContactToPay reference={payment.reference} phone={phone} />;
+
   return (
     <div className="flex flex-col gap-6">
       {waitingNotice}
@@ -218,7 +245,7 @@ export function PaymentForm({ total, payment }: { total: number; payment: PayBoo
         />
       </FieldGroup>
 
-      <p className="rounded-md bg-surface-muted p-4 text-sm">{t.gatewayNotice}</p>
+      {ONLINE_PAYMENTS && <p className="rounded-md bg-surface-muted p-4 text-sm">{t.gatewayNotice}</p>}
 
       <TermsCheckbox
         accepted={accepted}
@@ -241,13 +268,15 @@ export function PaymentForm({ total, payment }: { total: number; payment: PayBoo
         </Alert>
       )}
 
-      <div className="flex justify-end pt-2">
-        <Button size="lg" variant="accent" loading={busy && !payment.isSubmittingQr} onClick={() => ready() && payment.pay()}>
-          {payment.plan === "down_payment"
-            ? t.payDownPayment(formatCurrency(amountNow))
-            : t.pay(formatCurrency(amountNow))}
-        </Button>
-      </div>
+      {ONLINE_PAYMENTS && (
+        <div className="flex justify-end pt-2">
+          <Button size="lg" variant="accent" loading={busy && !payment.isSubmittingQr} onClick={() => ready() && payment.pay()}>
+            {payment.plan === "down_payment"
+              ? t.payDownPayment(formatCurrency(amountNow))
+              : t.pay(formatCurrency(amountNow))}
+          </Button>
+        </div>
+      )}
 
       {payment.showQrFallback && payment.plan && (
         <QrFallback amount={amountNow} payment={{ ...payment, payByQr: () => ready() && payment.payByQr() }} />

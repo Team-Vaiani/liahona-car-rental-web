@@ -9,6 +9,7 @@ import { ownBookingsKey } from "@/features/account/hooks/use-account";
 import { usePaymentOptions } from "@/features/payment-options/hooks/use-payment-options";
 import type { PaymentPlan, QrMethod } from "@/lib/constants";
 import { offeredPlans, qrFallbackMethods } from "@/lib/payment-options";
+import { ONLINE_PAYMENTS } from "@/lib/site";
 import { confirmationPath } from "../steps";
 
 /** How often the pay page asks whether the payment has arrived, once the customer is back from PayMongo. */
@@ -132,9 +133,9 @@ export function usePayBooking(
       online.reset();
       byQr.reset();
     },
-    /** The company's QR codes, offered once paying online has failed (none uploaded: no fallback). */
+    /** The company's QR codes, offered once paying online has failed or while it is off (none uploaded: not offered). */
     qrMethods,
-    showQrFallback: onlineFailed && qrMethods.length > 0,
+    showQrFallback: (onlineFailed || !ONLINE_PAYMENTS) && qrMethods.length > 0,
     qrMethod,
     selectQrMethod: (next: QrMethod) => {
       setQrMethod(next);

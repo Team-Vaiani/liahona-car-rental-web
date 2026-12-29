@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { CHECKOUT_METHODS, type GatewayMethod } from "@/lib/constants";
+import { SHOW_MOCK_CONTROLS } from "@/lib/site";
 import {
   checkoutPayment,
   createCheckoutSession,
@@ -86,6 +87,9 @@ export async function createCheckout(request: CheckoutRequest): Promise<Checkout
     return { provider: "paymongo", providerRef: session.id, checkoutUrl: session.checkoutUrl };
   }
 
+  // Nothing takes online payments: never fall back to the demo.
+  if (!SHOW_MOCK_CONTROLS) throw new Error("Online payments are switched off");
+
   // MOCK: the website's own stand-in page. Its buttons act as the customer paying (or giving up).
   const providerRef = `MOCK-CS-${randomBytes(6).toString("hex").toUpperCase()}`;
   const query = new URLSearchParams({ session: providerRef, success: request.successUrl, cancel: request.cancelUrl });
@@ -168,7 +172,7 @@ export function verifyWebhook(rawBody: string, headers: Headers): GatewayEvent |
   }
 
   // The mock's own webhook format, accepted only while the mock is the gateway.
-  if (PAYMENT_GATEWAY !== "mock") return null;
+  if (PAYMENT_GATEWAY !== "mock" || !SHOW_MOCK_CONTROLS) return null;
   const given = Buffer.from(headers.get(MOCK_SIGNATURE_HEADER) ?? "", "utf8");
   const expected = Buffer.from(signMockWebhook(rawBody, secret), "utf8");
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;

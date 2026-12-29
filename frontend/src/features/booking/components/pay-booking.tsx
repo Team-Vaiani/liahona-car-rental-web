@@ -9,7 +9,7 @@ import { content } from "@/content";
 import { isPaymentOverdue, paymentDeadline } from "@/lib/booking-status";
 import { needsDocuments } from "@/lib/constants";
 import { formatDateTime } from "@/lib/dates";
-import { SHOW_MOCK_CONTROLS } from "@/lib/site";
+import { ONLINE_PAYMENTS, SHOW_MOCK_CONTROLS } from "@/lib/site";
 import { useBookingFlow } from "../hooks/use-booking-flow";
 import { usePayBooking } from "../hooks/use-pay-booking";
 import { confirmationPath } from "../steps";
@@ -31,7 +31,7 @@ export interface PaymentReturn {
  * The pay page: right after the booking request is sent, from the "Pay now" links we email, and where
  * PayMongo sends the customer back to (`returned`).
  */
-export function PayBooking({ reference, returned }: { reference: string; returned: PaymentReturn }) {
+export function PayBooking({ reference, returned, phone }: { reference: string; returned: PaymentReturn; phone: string }) {
   const { reset } = useBookingFlow();
   // The request is saved, so the draft is no longer needed.
   useEffect(() => {
@@ -40,12 +40,22 @@ export function PayBooking({ reference, returned }: { reference: string; returne
 
   return (
     <BookingAccess reference={reference} title={t.title} description={t.accessDescription(reference.toUpperCase())}>
-      {({ details, email }) => <PayOrExplain details={details} email={email} returned={returned} />}
+      {({ details, email }) => <PayOrExplain details={details} email={email} returned={returned} phone={phone} />}
     </BookingAccess>
   );
 }
 
-function PayOrExplain({ details, email, returned }: { details: BookingDetails; email: string; returned: PaymentReturn }) {
+function PayOrExplain({
+  details,
+  email,
+  returned,
+  phone,
+}: {
+  details: BookingDetails;
+  email: string;
+  returned: PaymentReturn;
+  phone: string;
+}) {
   const { booking, payment } = details;
   const router = useRouter();
   const waiting = (booking.status === "pending" || booking.status === "approved") && payment === null;
@@ -57,11 +67,10 @@ function PayOrExplain({ details, email, returned }: { details: BookingDetails; e
   }, [alreadyPaid, booking.reference, router]);
 
   // Paid by the company's QR code, and staff have not checked it yet.
-  if (payment?.status === "processing" && booking.status !== "cancelled")
-    return <PaymentReported booking={booking} />;
+  if (payment?.status === "processing" && booking.status !== "cancelled") return <PaymentReported booking={booking} />;
 
   if (waiting && !isPaymentOverdue(booking)) {
-    return <PayNow details={details} email={email} returned={returned} />;
+    return <PayNow details={details} email={email} returned={returned} phone={phone} />;
   }
 
   const notice = waiting
@@ -88,10 +97,7 @@ function PayOrExplain({ details, email, returned }: { details: BookingDetails; e
 function PaymentReported({ booking }: { booking: BookingDetails["booking"] }) {
   return (
     <div className="flex max-w-narrow flex-col gap-6">
-      <StepHeading
-        title={t.reportedTitle}
-        description={needsDocuments(booking) ? t.reportedBody : t.noDocuments.reportedBody}
-      />
+      <StepHeading title={t.reportedTitle} description={needsDocuments(booking) ? t.reportedBody : t.noDocuments.reportedBody} />
       <div>
         <Button asChild variant="outline">
           <Link href={confirmationPath(booking.reference)}>{t.viewBooking}</Link>
@@ -101,16 +107,26 @@ function PaymentReported({ booking }: { booking: BookingDetails["booking"] }) {
   );
 }
 
-function PayNow({ details, email, returned }: { details: BookingDetails; email: string; returned: PaymentReturn }) {
+function PayNow({
+  details,
+  email,
+  returned,
+  phone,
+}: {
+  details: BookingDetails;
+  email: string;
+  returned: PaymentReturn;
+  phone: string;
+}) {
   const { booking } = details;
   const payment = usePayBooking(booking.reference, email, returned);
   const deadline = paymentDeadline(booking);
 
   if (payment.reported) return <PaymentReported booking={booking} />;
 
-  const paymentDescription = needsDocuments(booking)
-    ? content.booking.payment.description
-    : content.booking.payment.descriptionNoDocuments;
+  // Online payments off and no QR code: there is nothing to choose, only how to reach us.
+  const words = ONLINE_PAYMENTS || payment.showQrFallback ? content.booking.payment : content.booking.payment.offline;
+  const paymentDescription = needsDocuments(booking) ? words.description : words.descriptionNoDocuments;
 
   return (
     <div className="grid gap-8 lg:grid-cols-3">
@@ -128,7 +144,7 @@ function PayNow({ details, email, returned }: { details: BookingDetails; email: 
             {content.booking.payment.deadlineBody}
           </Alert>
         )}
-        <PaymentForm total={booking.total} payment={payment} />
+        <PaymentForm total={booking.total} payment={payment} phone={phone} />
       </div>
 
       <aside className="order-first min-w-0 lg:order-none lg:col-span-1">

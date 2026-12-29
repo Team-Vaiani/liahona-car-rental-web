@@ -197,3 +197,9 @@ export const DANGEROUS_PERMISSIONS: readonly StaffPermission[] = [
 export function knownPermissions(values: readonly string[] | null | undefined): StaffPermission[] {
   return STAFF_PERMISSIONS.filter((permission) => (values ?? []).includes(permission));
 }
+
+/**
+ * The "Continue with…" buttons on the customer login page. Add "google" or "apple" only once that provider is on in
+ * Supabase (Authentication → Sign In / Providers): until then its button opens an error page.
+ */
+export const LOGIN_PROVIDERS: readonly ("google" | "apple")[] = [];

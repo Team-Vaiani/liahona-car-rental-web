@@ -306,7 +306,7 @@ export const content = {
       steps: [
         { title: "Tell Us Where and When", body: "Pin the place and set your dates. We bring the vehicle to you and fetch it after." },
         { title: "Choose Your Vehicle", body: "Cars, vans and motorcycles. Drive yourself, or book a car or van with a driver." },
-        { title: "Upload and Pay", body: "Driving yourself? Upload your ID, proof of billing and driver's license. Then pay online." },
+        { title: "Upload and Pay", body: "Driving yourself? Upload your ID, proof of billing and driver's license. Then pay a down payment or the full price." },
         { title: "Get Confirmed", body: "We check your booking, usually within a few hours, and email you. Full refund if we cannot accept the booking." },
       ],
     },
@@ -976,6 +976,17 @@ export const content = {
       /** Paid on PayMongo's page. */
       gatewayNotice:
         "You pay on PayMongo's secure payment page with a card, GCash or Maya, then come back here. Card details are typed there, never on this website.",
+      /** While online payments are off (src/lib/site.ts): our QR codes if there are any, or else how to reach us. */
+      offline: {
+        description: "Contact us to arrange your payment. Our team checks your documents once your booking is paid.",
+        descriptionNoDocuments: "Contact us to arrange your payment. Our team checks your booking once it is paid.",
+        contactTitle: "Contact Us to Pay",
+        contactBody: (reference: string) =>
+          `We do not take payments on the website yet. Call, text or email us with your booking reference ${reference}, and we will tell you how to pay.`,
+        qrTitle: "Pay by QR Code",
+        qrDescription:
+          "Choose a payment option above, scan our QR code, pay, and submit your payment for approval. Our team checks it and confirms your booking.",
+      },
       /** The demo stand-in for PayMongo's page (src/app/(public)/book/pay/[reference]/mock-checkout). */
       mockCheckout: {
         title: "Demo Payment Page",
@@ -1085,6 +1096,11 @@ export const content = {
           "If we cannot accept your booking, we refund your payment in full.",
           "The price you see now is locked, even if our rates change while you wait.",
         ],
+      },
+      /** While online payments are off: the first step, and the button. */
+      offline: {
+        firstStep: `We show you how to pay a ${DOWN_PAYMENT_RATE * 100}% down payment, with the rest at pick-up, or the full price. Unpaid requests are cancelled after ${PAYMENT_DEADLINE_HOURS} hours.`,
+        send: "Send Booking Request",
       },
       send: "Continue to payment",
       errors: {
