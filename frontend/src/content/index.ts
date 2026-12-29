@@ -1321,9 +1321,9 @@ export const content = {
     },
     documentsRejected: {
       subject: (reference: string) => `We need new photos for ${reference}`,
-      preheader: "Some of your photos could not be approved. Nothing has been charged.",
+      preheader: "Some of your photos could not be approved. Please send new ones.",
       heading: "We Need New Photos",
-      intro: "We could not approve some of your photos yet. Nothing has been charged.",
+      intro: "We could not approve some of your photos yet.",
       reasonTitle: "Why We Need New Photos",
       tip: "Tip: take each photo in good light, with all four corners showing and no glare.",
       button: "Send New Photos",
