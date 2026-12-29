@@ -223,6 +223,16 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c
 set role authenticated;
 select t.ok(not is_staff(), 'customer is not staff');
 select t.ok((select count(*) from bookings) = 3 and (select count(*) from payments) = 1, 'customer sees own bookings and payment');
+reset role;
+create temp table listed as select v.id, v.status from vehicles v;
+update vehicles set status = 'inactive';
+set role authenticated;
+select t.ok((select count(*) from vehicles) = (select count(distinct vehicle_id) from bookings) and not exists (
+  select 1 from bookings b where b.vehicle_id is not null and not exists (select 1 from vehicles v where v.id = b.vehicle_id)
+), 'customer sees the vehicles they booked, also when no longer listed');
+reset role;
+update vehicles v set status = l.status from listed l where l.id = v.id;
+set role authenticated;
 select t.ok((select count(*) from booking_documents) = 0 and (select count(*) from leads) = 0, 'customer sees no documents or leads');
 select t.ok((select count(*) from customers) = 1 and (select email from customers) = 'ana@example.com', 'customer sees only their own customer record');
 update profiles set phone = '123';

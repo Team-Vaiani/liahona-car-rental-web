@@ -213,7 +213,7 @@ export async function listOwnBookings(): Promise<BookingDetails[]> {
       .order("created_at", { ascending: false }),
   ) as (BookingRow & { vehicle: VehicleRow | null; customer: CustomerRow | null; payment: PaymentRow | PaymentRow[] | null })[];
   return rows.flatMap(({ vehicle, customer, payment, ...booking }) => {
-    if ((!vehicle && !booking.trip_name) || !customer) return [];
+    if (!customer) return [];
     const paymentRow = one(payment);
     return [{ booking, vehicle, customer, payment: paymentRow } as BookingDetailsJson].map(fromJson);
   });

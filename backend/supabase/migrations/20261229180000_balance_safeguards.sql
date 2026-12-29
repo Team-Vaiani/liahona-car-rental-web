@@ -5,6 +5,8 @@
 --    customer paid when the booking had just been extended.
 --  * change_booking (the same function as in …_follow_rental_terms.sql, plus two rules): a booking that is made
 --    longer again after its down payment covered a shorter one has a balance again, and dates have a limit.
+--  * Customers can read the vehicles they booked, also ones taken off the website since: their bookings
+--    disappeared from My Bookings.
 --
 -- Apply this BEFORE deploying the website: "Mark Balance Received" calls receive_balance.
 
@@ -148,3 +150,8 @@ begin
   return public.booking_details(v_booking.id, true);
 end;
 $$;
+
+-- Customers see the vehicle of their own bookings, also once it is no longer listed.
+create policy "Customers read vehicles they booked" on public.vehicles
+  for select to authenticated
+  using (id in (select b.vehicle_id from public.bookings b where b.customer_id in (select public.current_customer_ids())));
