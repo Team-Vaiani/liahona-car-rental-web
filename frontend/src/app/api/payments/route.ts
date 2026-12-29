@@ -4,6 +4,7 @@ import { ApiError, toApiError, type ApiErrorCode } from "@/api/client";
 import { listPaymentOptions } from "@/api/payment-options";
 import { findOwnBooking, isPayable, startCheckoutPayment } from "@/api/payment-sessions";
 import { adminClient } from "@/api/server";
+import { DOCUMENTS_BUCKET } from "@/api/supabase";
 import { PAYMENT_PLANS, QR_METHODS } from "@/lib/constants";
 import { offeredPlans, qrFallbackMethods } from "@/lib/payment-options";
 
@@ -16,8 +17,8 @@ import { offeredPlans, qrFallbackMethods } from "@/lib/payment-options";
  *   and answers { status: "redirect", url }; the gateway sends the customer back to the pay page, and
  *   its webhook (./webhook) records the payment.
  * - The fallback, when PayMongo's page cannot be used: by scanning one of the company's own QR codes
- *   (`qrMethod`, uploaded on Payment Options). The customer says they paid, which is saved for staff
- *   to check by hand ("reported").
+ *   (`qrMethod`, uploaded on Payment Options). The customer sends a screenshot of the payment, which is
+ *   saved for staff to check by hand ("reported").
  *
  * Only the choices switched on in the admin's Payment Options are accepted. Recording uses the
  * service-role key, which only this server has; the database re-checks the booking and the amounts.
@@ -32,6 +33,8 @@ const inputSchema = z.object({
   qrMethod: z.enum(QR_METHODS).optional(),
   /** Paid by QR code: the reference number on the customer's receipt, if they gave one. */
   manualReference: z.string().trim().max(100).optional(),
+  /** Paid by QR code: the screenshot of the payment, as the browser scaled it down (src/lib/image.ts). */
+  proof: z.string().max(4_000_000).optional(),
 });
 
 function fail(message: string, status: number, code: ApiErrorCode) {
@@ -50,6 +53,14 @@ function siteOrigin(request: NextRequest): string {
     // Not a valid address: use the server's own.
   }
   return request.nextUrl.origin;
+}
+
+/** The picture in a JPEG data URL, or null when it is not one. */
+function jpegFromDataUrl(dataUrl: string | undefined): Buffer | null {
+  const prefix = "data:image/jpeg;base64,";
+  if (!dataUrl?.startsWith(prefix)) return null;
+  const bytes = Buffer.from(dataUrl.slice(prefix.length), "base64");
+  return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? bytes : null;
 }
 
 export async function POST(request: NextRequest) {
@@ -83,13 +94,24 @@ export async function POST(request: NextRequest) {
     if (!qrFallbackMethods(options).includes(input.qrMethod)) {
       return fail("This payment method is not offered", 409, "method_unavailable");
     }
+    const proof = jpegFromDataUrl(input.proof);
+    if (!proof) return fail("A screenshot of the payment is needed", 400, "invalid_input");
+    const proofPath = `payments/${booking.id}/${crypto.randomUUID()}.jpg`;
+    const files = supabase.storage.from(DOCUMENTS_BUCKET);
+    const uploaded = await files.upload(proofPath, proof, { contentType: "image/jpeg" });
+    if (uploaded.error) {
+      console.error("Could not save the payment screenshot", { reference: booking.reference, error: uploaded.error });
+      return fail("The screenshot could not be saved", 502, "unknown");
+    }
     const reported = await supabase.rpc("report_manual_payment", {
       booking_id: booking.id,
       method: downPayment ? "pay_at_pickup" : input.qrMethod,
       down_payment_method: downPayment ? input.qrMethod : null,
       provider_ref: input.manualReference || null,
+      proof_path: proofPath,
     });
     if (reported.error) {
+      await files.remove([proofPath]);
       const error = toApiError(reported.error);
       return fail(error.message, error.status, error.code);
     }

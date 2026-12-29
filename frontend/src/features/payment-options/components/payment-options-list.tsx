@@ -20,14 +20,18 @@ import {
   Textarea,
 } from "@/components/ui";
 import { content } from "@/content";
+import { ONLINE_PAYMENTS } from "@/lib/site";
 import type { PaymentOption } from "@/types";
 import { usePaymentOptionMutations, usePaymentOptions } from "../hooks/use-payment-options";
 
 const t = content.admin.paymentOptions;
+/** The QR codes are how customers pay while online payments are off, and otherwise only the fallback. */
+const words = ONLINE_PAYMENTS ? { ...t, withCode: t.qr.withCode } : { ...t, ...t.offline };
 
 /**
  * The admin Payment Options page: whether customers may pay a down payment (paying in full is always
- * offered), and the company's own QR codes, which customers can pay by when paying online fails.
+ * offered), and the company's own QR codes: how customers pay while online payments are off, or when
+ * paying online fails.
  */
 export function PaymentOptionsList() {
   const options = usePaymentOptions();
@@ -38,12 +42,12 @@ export function PaymentOptionsList() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1>{t.title}</h1>
-        <p className="max-w-narrow text-lg text-muted">{t.description}</p>
+        <p className="max-w-narrow text-lg text-muted">{words.description}</p>
       </div>
 
       <Alert variant="info" title={t.howTitle} className="max-w-narrow">
         <ul className="list-disc pl-5">
-          {t.howSteps.map((step) => (
+          {words.howSteps.map((step) => (
             <li key={step}>{step}</li>
           ))}
         </ul>
@@ -85,9 +89,9 @@ export function PaymentOptionsList() {
           <section aria-labelledby="payment-qr-heading" className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <h2 id="payment-qr-heading" className="text-xl">
-                {t.qrTitle}
+                {words.qrTitle}
               </h2>
-              <p className="max-w-narrow text-muted">{t.qrDescription}</p>
+              <p className="max-w-narrow text-muted">{words.qrDescription}</p>
             </div>
             <Accordion>
               {qrOptions.map((option) => (
@@ -147,7 +151,7 @@ function EnabledSwitch({ option, label, qr = false }: { option: PaymentOption; l
           {qr ? t.qrEnabledLabel(label) : t.enabledLabel(label)}
         </label>
         <p id={`${id}-hint`} className="text-sm text-muted">
-          {qr ? (option.enabled ? t.qrEnabledHint : t.qrDisabledHint) : option.enabled ? t.enabledHint : t.disabledHint}
+          {qr ? (option.enabled ? words.qrEnabledHint : t.qrDisabledHint) : option.enabled ? t.enabledHint : t.disabledHint}
         </p>
       </div>
     </div>
@@ -177,7 +181,7 @@ function QrCode({ option, label }: { option: PaymentOption; label: string }) {
         <h3 id={`${id}-heading`} className="text-base font-semibold">
           {t.qr.title}
         </h3>
-        <p className="text-sm text-muted">{option.qrImageUrl ? t.qr.withCode(label) : t.qr.withoutCode(label)}</p>
+        <p className="text-sm text-muted">{option.qrImageUrl ? words.withCode(label) : t.qr.withoutCode(label)}</p>
       </div>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">

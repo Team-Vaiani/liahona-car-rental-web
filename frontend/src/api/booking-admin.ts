@@ -76,6 +76,14 @@ async function loadDocuments(bookingId: string): Promise<Partial<BookingDocument
   ) as Partial<BookingDocuments>;
 }
 
+/** A short-lived private link to the customer's screenshot of a QR code payment. */
+async function signProof(path: string | null | undefined): Promise<string | null> {
+  if (!path) return null;
+  const { data } = await db().storage.from(DOCUMENTS_BUCKET).createSignedUrl(path, SIGNED_URL_SECONDS);
+  // Without the file, staff can still check the money by the amount and reference.
+  return data?.signedUrl ?? null;
+}
+
 export async function getBookingById(id: string): Promise<BookingDetails | null> {
   await requireStaff();
   const { data, error } = await db()
@@ -97,7 +105,7 @@ export async function getBookingById(id: string): Promise<BookingDetails | null>
     vehicle: vehicle ? toVehicle(vehicle) : null,
     tripSlug: one(trip)?.slug ?? null,
     customer: toCustomer(customer),
-    payment: paymentRow ? toPayment(paymentRow) : null,
+    payment: paymentRow ? { ...toPayment(paymentRow), proofUrl: await signProof(paymentRow.proof_path) } : null,
   };
 }
 
@@ -166,9 +174,9 @@ export async function reviewBookingDocuments(id: string, decision: "verified" | 
  * Records the payment of a booking waiting for it, once staff have seen the money arrive: paid by the
  * company's QR code (the customer said so), or any other way. An approved booking is confirmed; a
  * pending one is confirmed when staff approve its documents. `method` is how it was paid (null = the
- * method the customer reported). `downPaymentOnly`: the customer chose "Pay at pick-up" and paid only
- * the down payment; the balance is then recorded at pick-up with markPaymentReceived. The database saves
- * the payment and logs it on the customer (mark_booking_paid).
+ * method the customer reported). `downPaymentOnly`: only the down payment arrived, whatever the customer
+ * chose; the balance is then recorded at pick-up with markPaymentReceived. The database saves the payment
+ * and logs it on the customer (mark_booking_paid).
  */
 export async function markBookingPaid(
   bookingId: string,
@@ -181,6 +189,14 @@ export async function markBookingPaid(
   ) as { booking: BookingRow; payment: PaymentRow | null };
   // "Booking confirmed", with the receipt, follows (the database queues it, …_email_outbox.sql).
   return toBooking(json.booking, json.payment?.id ?? null);
+}
+
+/** The money a customer says they sent did not arrive: the booking waits for payment again. */
+export async function markPaymentNotReceived(id: string): Promise<void> {
+  const { data: proof, error } = await db().rpc("payment_not_received", { booking_id: id });
+  if (error) throw toApiError(error);
+  // The database cannot remove files. One left behind is only a stray private file.
+  if (proof) await db().storage.from(DOCUMENTS_BUCKET).remove([proof as string]);
 }
 
 /**

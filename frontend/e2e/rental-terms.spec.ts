@@ -227,7 +227,7 @@ test("an old page cannot record the balance of a cancelled booking", async ({ pa
   const { reference } = await openConfirmed(page, "down");
   await runSql(`update public.bookings set status = 'cancelled', cancellation_kind = 'customer' where reference = '${reference}'`);
   await page.getByRole("button", { name: d.markPaid }).click();
-  await expect(page.getByText(d.balanceChanged)).toBeVisible();
+  await expect(page.getByText(d.balanceChanged).first()).toBeVisible();
   await expect(page.getByRole("region", { name: d.status, exact: true }).getByText(cancelled, { exact: true })).toBeVisible();
   await visit(page, `/book/confirmation/${reference}`);
   await expect(page.getByText(b.confirmation.titleCancelled)).toBeVisible();

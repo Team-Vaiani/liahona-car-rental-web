@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import { expect, test, type Page } from "./test";
 import { content } from "../src/content";
 import { formatCurrency } from "../src/lib/currency";
-import { addApprovedBooking, loginAs, openOwnBooking, visit } from "./helpers";
+import { addApprovedBooking, loginAs, openOwnBooking, uploadPaymentProof, visit } from "./helpers";
 import { runSql } from "./db";
 
 const t = content.admin.paymentOptions;
@@ -69,6 +69,7 @@ test("the customer pays by the company's GCash QR code and staff mark the bookin
   });
 
   await test.step("The customer submits the payment for approval, and the booking waits for staff", async () => {
+    await uploadPaymentProof(customer);
     await customer.getByLabel(pay.manual.receiptLabel).fill("5012 345 678");
     await customer.getByLabel(pay.terms).check();
     await customer.getByRole("button", { name: pay.qrFallback.submit }).click();

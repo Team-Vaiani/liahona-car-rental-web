@@ -177,6 +177,7 @@ export interface PaymentRow {
   amount: number;
   status: PaymentStatus;
   provider_ref: string | null;
+  proof_path?: string | null;
   down_payment_method: OnlinePaymentMethod | null;
   down_payment_amount: number | null;
   gateway?: "paymongo" | "mock" | null;

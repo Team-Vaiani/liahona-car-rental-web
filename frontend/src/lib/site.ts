@@ -1,8 +1,14 @@
 /** Public site URL, used for canonical links, sitemap and Open Graph. Set in .env.local. */
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-/** Shows the "demo controls" (e.g. force a failed payment). Set NEXT_PUBLIC_SHOW_MOCK_CONTROLS=false to hide them. */
-export const SHOW_MOCK_CONTROLS = process.env.NEXT_PUBLIC_SHOW_MOCK_CONTROLS !== "false";
+/** The demo payment page is on: only when asked for, and never on Vercel (next.config.ts). */
+export const SHOW_MOCK_CONTROLS = process.env.ONLINE_PAYMENTS === "demo";
+
+/**
+ * Customers can pay on a payment page (PayMongo's, or the demo). When off, they pay by the company's own QR
+ * codes (admin Payment Options) and staff confirm it, or are asked to contact us when there is no QR code.
+ */
+export const ONLINE_PAYMENTS = SHOW_MOCK_CONTROLS || process.env.ONLINE_PAYMENTS === "paymongo";
 
 /**
  * The loading screen stays up at least this long (milliseconds) on every refresh, so the road line under the

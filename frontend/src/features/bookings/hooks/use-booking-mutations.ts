@@ -6,6 +6,7 @@ import {
   changeBookingStatus,
   deleteBooking,
   markBookingPaid,
+  markPaymentNotReceived,
   markPaymentReceived,
   receiveExtraPayment,
   refundBooking,
@@ -74,6 +75,21 @@ export function useBookingMutations() {
       onSuccess: (_, { downPaymentOnly }) => {
         refresh();
         toast({ title: downPaymentOnly ? t.detail.markPaidInFull.downPaymentDone : t.detail.markPaidInFull.done, variant: "success" });
+      },
+      onError: (error) => {
+        refresh();
+        toast({
+          title:
+            error instanceof ApiError && error.code === "not_payable" ? t.detail.markPaidInFull.notPayable : content.admin.common.saveError,
+          variant: "danger",
+        });
+      },
+    }),
+    paymentNotReceived: useMutation({
+      mutationFn: markPaymentNotReceived,
+      onSuccess: () => {
+        refresh();
+        toast({ title: t.detail.markPaidInFull.notReceivedDone, variant: "success" });
       },
       onError: (error) => {
         refresh();
