@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Booking, Customer, Lead } from "@/types";
+import type { Booking, Customer, Lead, Payment } from "@/types";
 import { LEAD_STAGES, type BookingStatus, type LeadStage } from "./constants";
 import { addDaysISO, todayISO, toManilaDate } from "./dates";
 import { readParam } from "./list-params";
@@ -8,9 +8,28 @@ import { readParam } from "./list-params";
  * Report rules.
  * - Leads and customers are counted by the day they were created.
  * - Bookings are counted by pick-up date. Revenue only counts bookings that are
- *   confirmed, active or completed (not pending or cancelled).
+ *   confirmed, active or completed, plus what was kept from cancelled ones (keptAmount).
  */
 export const REVENUE_STATUSES: readonly BookingStatus[] = ["confirmed", "active", "completed"];
+
+/**
+ * What the company kept from a cancelled booking: the cancellation fee, the down payment, or everything after a
+ * no-show (Rental Terms 4.1 to 4.3). A QR code payment nobody confirmed ("processing") does not count.
+ */
+export function keptAmount(booking: Booking, payment: Payment | undefined): number {
+  if (booking.status !== "cancelled" || !payment) return 0;
+  const down = payment.downPayment?.amount ?? null;
+  if (payment.status === "paid") return payment.amount;
+  if (payment.status === "pending") return down ?? 0;
+  if (payment.status !== "refunded") return 0;
+  // Declined by the company, or refunded before reasons were recorded: everything went back.
+  if (!booking.cancellationKind || booking.cancellationKind === "company") return 0;
+  const refunded = payment.refund?.amount ?? payment.amount;
+  // Refunded as an exception after a no-show. Whether the balance had been paid is not kept with the payment, so
+  // unless more went back than the down payment, only the down payment is counted as received.
+  const downOnly = booking.cancellationKind === "no_show" && down !== null && refunded <= down;
+  return Math.max(0, (downOnly ? down : payment.amount) - refunded);
+}
 
 export interface MonthCount {
   month: string;
@@ -20,6 +39,11 @@ export interface MonthCount {
 export interface MonthRevenue {
   month: string;
   bookings: number;
+  /** From confirmed, active and completed bookings. */
+  fromBookings: number;
+  /** Kept from cancelled bookings. */
+  kept: number;
+  /** Both together. */
   revenue: number;
 }
 
@@ -33,6 +57,8 @@ export interface ReportData {
   bookingsByMonth: MonthRevenue[];
   totalCustomers: number;
   totalBookings: number;
+  totalFromBookings: number;
+  totalKept: number;
   totalRevenue: number;
 }
 
@@ -97,7 +123,7 @@ export function monthsBetween(from: string, to: string): string[] {
 const within = (date: string, range: ReportRange) => date >= range.from && date <= range.to;
 
 export function buildReport(
-  data: { leads: Lead[]; customers: Customer[]; bookings: Booking[] },
+  data: { leads: Lead[]; customers: Customer[]; bookings: Booking[]; payments: Payment[] },
   range: ReportRange,
 ): ReportData {
   const months = monthsBetween(range.from, range.to);
@@ -108,6 +134,13 @@ export function buildReport(
     (booking) => booking.status !== "cancelled" && within(booking.pickupDate, range),
   );
   const paying = bookings.filter((booking) => REVENUE_STATUSES.includes(booking.status));
+
+  const paymentOf = new Map(data.payments.map((payment) => [payment.bookingId, payment]));
+  const cancelled = data.bookings
+    .filter((booking) => booking.status === "cancelled" && within(booking.pickupDate, range))
+    .map((booking) => ({ pickupDate: booking.pickupDate, kept: keptAmount(booking, paymentOf.get(booking.id)) }));
+  const sumTotals = (list: Booking[]) => list.reduce((sum, booking) => sum + booking.total, 0);
+  const sumKept = (list: typeof cancelled) => list.reduce((sum, booking) => sum + booking.kept, 0);
 
   const leadsByStage = Object.fromEntries(
     LEAD_STAGES.map((stage) => [stage, leads.filter((lead) => lead.stage === stage).length]),
@@ -127,10 +160,14 @@ export function buildReport(
     })),
     bookingsByMonth: months.map((month) => {
       const inMonth = paying.filter((booking) => booking.pickupDate.startsWith(month));
-      return { month, bookings: inMonth.length, revenue: inMonth.reduce((sum, booking) => sum + booking.total, 0) };
+      const fromBookings = sumTotals(inMonth);
+      const kept = sumKept(cancelled.filter((booking) => booking.pickupDate.startsWith(month)));
+      return { month, bookings: inMonth.length, fromBookings, kept, revenue: fromBookings + kept };
     }),
     totalCustomers: customers.length,
     totalBookings: bookings.length,
-    totalRevenue: paying.reduce((sum, booking) => sum + booking.total, 0),
+    totalFromBookings: sumTotals(paying),
+    totalKept: sumKept(cancelled),
+    totalRevenue: sumTotals(paying) + sumKept(cancelled),
   };
 }

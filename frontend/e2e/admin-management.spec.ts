@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./test";
-import { fixtureId } from "./db";
+import { fixtureId, runSql } from "./db";
 import { latestEmail } from "./mail";
 import { content } from "../src/content";
 import { seedBookings } from "./fixtures/bookings";
@@ -171,6 +171,51 @@ test.describe("reports", () => {
     await page.getByRole("button", { name: t.reports.range.presets.last30 }).click();
     await expect(page).toHaveURL(/from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/);
     await expect(revenueCard.locator("p").first()).not.toHaveText(revenue);
+  });
+
+  test("revenue includes what was kept from cancelled bookings", async ({ page }) => {
+    const confirmed = fixtureId(seedBookings.find((booking) => booking.status === "confirmed")!.id);
+    // reference, why it was cancelled, payment status, paid by down payment, refunded; each booking costs 10,000.
+    const cases = [
+      ["RC-KEPT22", "customer", "refunded", null, 8000], // the 20% fee: 2,000
+      ["RC-KEPT23", "customer", "pending", 2000, null], // the down payment: 2,000
+      ["RC-KEPT24", "no_show", "paid", null, null], // everything: 10,000
+      ["RC-KEPT25", "no_show", "refunded", 2000, 500], // the down payment less an exception: 1,500
+      ["RC-KEPT26", "balance_unpaid", "pending", 2000, null], // the down payment: 2,000
+      ["RC-KEPT27", "company", "refunded", null, 10000], // nothing
+      ["RC-KEPT28", "company", "refunded", 2000, 2000], // nothing
+      ["RC-KEPT29", "customer", "processing", 2000, null], // reported, never confirmed: nothing
+    ] as const;
+    const value = (v: string | number | null) => (v === null ? "null" : typeof v === "number" ? String(v) : `'${v}'`);
+    await runSql(
+      cases
+        .map(
+          ([reference, kind, status, down, refunded]) => `
+      with b as (
+        insert into public.bookings (customer_id, vehicle_id, reference, pickup_location, return_location, pickup_date, pickup_time,
+          return_date, return_time, days, daily_rate, vehicle_total, with_driver, driver_rate, driver_total, total, status,
+          cancelled_at, cancelled_by, cancellation_reason, cancellation_kind)
+        select customer_id, vehicle_id, '${reference}', pickup_location, return_location, '2031-03-10', '10:00', '2031-03-12', '10:00',
+          2, 5000, 10000, false, 0, 0, 10000, 'cancelled', now(), 'staff', 'Test', '${kind}'
+        from public.bookings where id = '${confirmed}' returning id)
+      insert into public.payments (booking_id, method, amount, status, down_payment_method, down_payment_amount, refunded_amount, refunded_at)
+      select id, '${down === null ? "gcash" : "pay_at_pickup"}', 10000, '${status}', ${down === null ? "null" : "'gcash'"}, ${value(down)},
+        ${value(refunded)}, ${refunded === null ? "null" : "now()"} from b`,
+        )
+        .join(";"),
+    );
+
+    await loginAs(page);
+    await visit(page, "/admin/reports?from=2031-03-01&to=2031-03-31");
+    const revenueCard = page.getByRole("article").filter({ hasText: t.reports.summary.revenue });
+    await expect(revenueCard).toContainText("₱17,500.00");
+    await expect(revenueCard).toContainText(t.reports.summary.revenueWithKept("₱17,500"));
+    await page.getByRole("tab", { name: t.reports.tabs.table }).nth(2).click();
+    const total = page.getByRole("row", { name: new RegExp(`^${t.reports.revenue.total}`) });
+    // Cancelled bookings add what was kept, never to the number of bookings.
+    await expect(total.getByRole("cell").nth(1)).toHaveText("0");
+    await expect(total.getByRole("cell").nth(2)).toContainText("₱0");
+    await expect(total.getByRole("cell").nth(3)).toContainText("₱17,500");
   });
 
   test("an end date before the start date is refused", async ({ page }) => {
