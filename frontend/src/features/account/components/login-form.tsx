@@ -20,11 +20,12 @@ import {
   TabsTrigger,
 } from "@/components/ui";
 import { content } from "@/content";
+import { LOGIN_PROVIDERS } from "@/lib/constants";
 import { useCodeLogin, usePasswordLogin, useProviderLogin } from "../hooks/use-login";
 
 const t = content.account.login;
 
-/** Customer login: Google, Apple, email and password, or an email code. */
+/** Customer login: email and password, an email code, or the providers in LOGIN_PROVIDERS (Google, Apple). */
 export function LoginForm() {
   const [tab, setTab] = useState("password");
   const password = usePasswordLogin();
@@ -52,34 +53,42 @@ export function LoginForm() {
               {t.errors[provider.errorCode]}
             </Alert>
           )}
-          <div className="flex flex-col gap-2">
-            <Button
-              variant="outline"
-              size="lg"
-              disabled={provider.isBusy}
-              loading={provider.busyProvider === "google"}
-              onClick={() => provider.login("google")}
-            >
-              <GoogleIcon />
-              {t.google}
-            </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              disabled={provider.isBusy}
-              loading={provider.busyProvider === "apple"}
-              onClick={() => provider.login("apple")}
-            >
-              <AppleIcon />
-              {t.apple}
-            </Button>
-          </div>
+          {LOGIN_PROVIDERS.length > 0 && (
+            <>
+              <div className="flex flex-col gap-2">
+                {LOGIN_PROVIDERS.includes("google") && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    disabled={provider.isBusy}
+                    loading={provider.busyProvider === "google"}
+                    onClick={() => provider.login("google")}
+                  >
+                    <GoogleIcon />
+                    {t.google}
+                  </Button>
+                )}
+                {LOGIN_PROVIDERS.includes("apple") && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    disabled={provider.isBusy}
+                    loading={provider.busyProvider === "apple"}
+                    onClick={() => provider.login("apple")}
+                  >
+                    <AppleIcon />
+                    {t.apple}
+                  </Button>
+                )}
+              </div>
 
-          <div className="flex items-center gap-3 text-sm text-muted" aria-hidden="true">
-            <span className="h-px flex-1 bg-border" />
-            {t.or}
-            <span className="h-px flex-1 bg-border" />
-          </div>
+              <div className="flex items-center gap-3 text-sm text-muted" aria-hidden="true">
+                <span className="h-px flex-1 bg-border" />
+                {t.or}
+                <span className="h-px flex-1 bg-border" />
+              </div>
+            </>
+          )}
 
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList aria-label={t.methodsLabel}>
@@ -132,17 +141,8 @@ export function LoginForm() {
                       {t.errors[code.errorCode]}
                     </Alert>
                   )}
-                  <FormField
-                    label={t.code}
-                    required
-                                        error={code.codeForm.formState.errors.code?.message}
-                  >
-                    <Input
-                      {...code.codeForm.register("code")}
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                    />
+                  <FormField label={t.code} required error={code.codeForm.formState.errors.code?.message}>
+                    <Input {...code.codeForm.register("code")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
                   </FormField>
                   <Button type="submit" size="lg" variant="accent" loading={code.isVerifying}>
                     {code.isVerifying ? t.submitting : t.verify}
@@ -156,11 +156,13 @@ export function LoginForm() {
           </Tabs>
 
           <p className="text-sm">
-            {t.noAccountYet} <Link href="/signup" className="underline underline-offset-4">{t.signupLink}</Link>
+            {t.noAccountYet}{" "}
+            <Link href="/signup" className="underline underline-offset-4">
+              {t.signupLink}
+            </Link>
           </p>
         </CardContent>
       </Card>
-
     </div>
   );
 }

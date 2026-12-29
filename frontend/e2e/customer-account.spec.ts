@@ -137,20 +137,12 @@ test.describe("logging in", () => {
     await expect(signedIn(page)).toBeVisible();
   });
 
-  for (const [label, provider] of [
-    [t.google, "google"],
-    [t.apple, "apple"],
-  ] as const) {
-    // The provider's own page can't be tested here: check the visitor is sent to it through Supabase,
-    // with the way back to this site's /auth/callback.
-    test(`"${label}" sends the visitor to ${provider}`, async ({ page }) => {
-      await visit(page, "/login?next=/my-bookings");
-      const leaving = page.waitForRequest((request) => request.url().includes(`/auth/v1/authorize?provider=${provider}`));
-      await page.getByRole("button", { name: label }).click();
-      const url = new URL((await leaving).url());
-      expect(url.searchParams.get("redirect_to")).toBe("http://localhost:3100/auth/callback?next=%2Fmy-bookings");
-    });
-  }
+  test("no Google or Apple button while they are not set up", async ({ page }) => {
+    await visit(page, "/login");
+    await expect(page.getByRole("button", { name: t.submit })).toBeVisible();
+    await expect(page.getByRole("button", { name: t.google })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: t.apple })).toHaveCount(0);
+  });
 
   test("the tabs work with the keyboard", async ({ page }) => {
     await visit(page, "/login");
