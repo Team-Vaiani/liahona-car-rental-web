@@ -106,7 +106,7 @@
   letter-spacing: -0.02em;
   font-weight: 600;
 }
-/* Autoplay and Manual: on top of everything, all the way. The gold line along the foot (--done) is how far the page has come. */
+/* Autoplay and Manual: on top of everything, all the way. The bar's lower edge fills with gold (--done) as the page goes on. */
 .journey-controls {
   --done: 0;
   position: absolute;
@@ -116,12 +116,11 @@
   translate: -50% 0;
   display: flex;
   gap: 0.25rem;
-  padding: 0.3rem 0.3rem 0.6rem;
-  overflow: hidden;
-  border: 2px solid var(--hero-gold);
+  padding: 0.35rem;
+  border: 3px solid color-mix(in srgb, var(--hero-gold) 35%, transparent);
   border-radius: var(--radius-xl);
   background:
-    linear-gradient(var(--hero-gold), var(--hero-gold)) 0 100% / calc(var(--done) * 100%) 0.3rem no-repeat,
+    linear-gradient(var(--hero-gold), var(--hero-gold)) 0 100% / calc(var(--done) * 100%) 3px no-repeat border-box,
     var(--hero-bg);
   box-shadow: var(--shadow-float);
 }
