@@ -75,6 +75,8 @@ export async function resetDatabase(): Promise<void> {
   await database().unsafe(`
     truncate public.reviews, public.payments, public.booking_documents, public.bookings, public.tasks,
       public.activities, public.contact_details, public.leads, public.customers cascade;
+    -- Every test starts with the hourly limits unused.
+    truncate public.request_log, public.upload_tickets;
     -- Truncate, not delete: deleting the accounts would trip the "one active staff account" rule.
     truncate auth.users cascade;
     -- Roles back to the two the migration makes (seed.sql adds the demo ones again).

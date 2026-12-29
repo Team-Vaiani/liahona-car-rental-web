@@ -14,6 +14,7 @@ import {
   type PaymentRow,
   type VehicleRow,
 } from "./rows";
+import { startUpload } from "./uploads";
 import { db, DOCUMENTS_BUCKET } from "./supabase";
 
 /**
@@ -89,11 +90,11 @@ const EXTENSIONS: Record<string, string> = { "image/jpeg": "jpg", "image/png": "
 
 /**
  * Uploads the three photos of a self-drive booking to the private documents bucket,
- * in a new random folder. Visitors may add files there but never read them back; the database checks they
+ * in a new folder the database gives out. Visitors may add files there but never read them back; the database checks they
  * exist when the booking is sent.
  */
 async function uploadDocuments(documents: Partial<BookingDocuments>, kinds: readonly DocumentKind[] = DOCUMENT_KINDS) {
-  const folder = crypto.randomUUID();
+  const folder = await startUpload();
   const uploaded: Record<string, { path: string; fileName: string }> = {};
   for (const kind of kinds) {
     if (!documents[kind]) throw new ApiError(`The ${kind} photo is missing`, 400, "unknown");

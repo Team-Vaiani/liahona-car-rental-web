@@ -205,7 +205,7 @@ test("a visitor books in five steps, then pays, and the request waits for the do
 });
 
 test("the customer pays, then staff approve the documents and the booking is confirmed", async ({ page }) => {
-  await reachSubmit(page, "hatchback", 30, 2);
+  await reachSubmit(page, "toyota-wigo", 30, 2);
   const reference = await sendRequest(page);
 
   await test.step("Leaving the checkout page charges nothing", async () => {
@@ -258,7 +258,7 @@ test("the customer pays, then staff approve the documents and the booking is con
 });
 
 test("staff decline a paid booking and refund it", async ({ page }) => {
-  await reachSubmit(page, "hatchback", 33, 2);
+  await reachSubmit(page, "toyota-wigo", 33, 2);
   const reference = await sendRequest(page);
   await payOnline(page, 3200);
   const reason = "We could not verify your driver's license.";
@@ -285,7 +285,7 @@ test("staff decline a paid booking and refund it", async ({ page }) => {
 
 test("the dashboard counts documents to check and links to them", async ({ page }) => {
   const dash = content.admin.dashboard;
-  await reachSubmit(page, "hatchback", 32, 2);
+  await reachSubmit(page, "toyota-wigo", 32, 2);
   const reference = await sendRequest(page);
   // Unpaid requests are not counted: they reach staff once paid.
   await loginAs(page);
@@ -312,7 +312,7 @@ test("the dashboard counts documents to check and links to them", async ({ page 
 });
 
 test("rejected documents: the customer sees the reason and sends new photos", async ({ page }) => {
-  await reachSubmit(page, "hatchback", 35, 2);
+  await reachSubmit(page, "toyota-wigo", 35, 2);
   const reference = await sendRequest(page);
   await payOnline(page, 3200);
   const reason = "The photo of your ID is blurry. Please send a clearer one.";
@@ -346,7 +346,7 @@ test("rejected documents: the customer sees the reason and sends new photos", as
 });
 
 test("a customer can cancel an unpaid booking, giving a reason", async ({ page }) => {
-  await reachSubmit(page, "hatchback", 38, 2);
+  await reachSubmit(page, "toyota-wigo", 38, 2);
   const reference = await sendRequest(page);
   const reason = "My travel plans changed.";
   await visit(page, `/book/confirmation/${reference}`);
@@ -404,11 +404,11 @@ test("later steps cannot be opened before the earlier ones are done", async ({ p
 });
 
 test("a price change before sending books nothing and asks the visitor to check again", async ({ page }) => {
-  await reachSubmit(page, "hatchback", 40, 2);
+  await reachSubmit(page, "toyota-wigo", 40, 2);
   await page.getByLabel(b.payment.terms).check();
 
   // The owner raises the hatchback's daily rate from 1,600 to 1,700 while the visitor is on this page.
-  await runSql("update public.vehicles set price_per_day = 1700 where slug = 'hatchback'");
+  await runSql("update public.vehicles set price_per_day = 1700 where slug = 'toyota-wigo'");
 
   await page.getByRole("button", { name: b.submit.send }).click();
   await expect(pageAlerts(page).filter({ hasText: b.submit.errors.price_changed.title })).toContainText(

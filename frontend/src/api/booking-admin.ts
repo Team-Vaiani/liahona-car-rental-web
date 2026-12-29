@@ -6,7 +6,7 @@ import { formatCurrency } from "@/lib/currency";
 import type { Booking, BookingDocuments, Paginated, Payment } from "@/types";
 import { requireStaff } from "./auth";
 import type { BookingDetails } from "./bookings";
-import { ApiError, check, toApiError, unwrap } from "./client";
+import { ApiError, check, toApiError, unwrap, fetchAll } from "./client";
 import {
   one,
   toBooking,
@@ -30,13 +30,17 @@ const SIGNED_URL_SECONDS = 10 * 60;
 
 export async function listBookings(params: BookingListParams): Promise<BookingListResult> {
   await requireStaff();
-  const rows = unwrap(
-    await db().from("bookings").select("*, customer:customers(name), vehicle:vehicles(name), payment:payments(id, status)"),
-  ) as (BookingRow & {
-    customer: { name: string } | null;
-    vehicle: { name: string } | null;
-    payment: { id: string; status: Payment["status"] } | { id: string; status: Payment["status"] }[] | null;
-  })[];
+  const rows = await fetchAll<
+    BookingRow & {
+      customer: { name: string } | null;
+      vehicle: { name: string } | null;
+      payment: { id: string; status: Payment["status"] } | { id: string; status: Payment["status"] }[] | null;
+    }
+  >((from, to) =>
+    db().from("bookings")
+      .select("*, customer:customers(name), vehicle:vehicles(name), payment:payments(id, status)")
+      .order("created_at").order("id").range(from, to),
+  );
   return searchBookings(
     rows.map(({ customer, vehicle, payment, ...row }) => {
       const paid = one(payment);

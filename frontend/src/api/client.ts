@@ -39,6 +39,7 @@ export type ApiErrorCode =
   | "refund_failed"
   | "email_not_sent"
   | "too_soon"
+  | "too_many_requests"
   | "same_password"
   | "weak_password"
   | "not_configured"
@@ -79,6 +80,7 @@ const DATABASE_CODES: Partial<Record<ApiErrorCode, number>> = {
   missing_permission: 403,
   unknown_booking: 404,
   not_refundable: 409,
+  too_many_requests: 429,
 };
 
 /** The shape of an error from supabase-js (PostgREST and Postgres). */
@@ -111,4 +113,22 @@ export function unwrap<T>(result: { data: T; error: DatabaseError | null }): Non
 /** Like unwrap, for writes whose result is not needed. */
 export function check(result: { error: DatabaseError | null }): void {
   if (result.error) throw toApiError(result.error);
+}
+
+/** How many rows Supabase returns at most for one request. */
+const PAGE_SIZE = 1000;
+
+/**
+ * Every row of a list. Supabase cuts a plain select off at 1,000 rows without an error, so this asks for
+ * page after page. The query must have a fixed order (end it with .order("id")).
+ */
+export async function fetchAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: DatabaseError | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const next = unwrap(await page(rows.length, rows.length + PAGE_SIZE - 1)) as T[];
+    rows.push(...next);
+    if (next.length < PAGE_SIZE) return rows;
+  }
 }

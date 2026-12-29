@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { content } from "@/content";
-import { pointField, rentalFields, returnAfterPickup } from "@/lib/rental";
+import { checkRentalLimits, pointField, rentalFields, returnAfterPickup } from "@/lib/rental";
 import { isPhMobile } from "@/lib/validation";
 
 /** Step 1. `sameReturn` = "return to the pick-up location". */
 export const datesFormSchema = rentalFields
   .extend({ sameReturn: z.boolean(), returnLocation: z.string(), returnPoint: pointField })
   .refine(returnAfterPickup.check, returnAfterPickup.error)
+  .superRefine(checkRentalLimits)
   .refine((v) => v.sameReturn || v.returnLocation !== "", {
     path: ["returnLocation"],
     message: content.validation.required,

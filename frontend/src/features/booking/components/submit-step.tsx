@@ -19,6 +19,7 @@ const t = content.booking.submit;
 const ERROR_ACTION_PATH = {
   not_found: stepPath("vehicle"),
   price_changed: stepPath("check"),
+  too_many_requests: null,
   unknown: null,
 } as const;
 
