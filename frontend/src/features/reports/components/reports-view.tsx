@@ -89,7 +89,7 @@ function Reports({ report }: { report: ReportData }) {
                 <span className="block text-base font-normal text-muted">{formatUsd(report.totalRevenue)}</span>
               </>
             }
-            hint={t.summary.revenueHint}
+            hint={report.totalKept > 0 ? t.summary.revenueWithKept(formatPhp(report.totalKept)) : t.summary.revenueHint}
           />
         </div>
       </section>
@@ -183,6 +183,8 @@ function Reports({ report }: { report: ReportData }) {
               <TableRow>
                 <TableHead>{t.month}</TableHead>
                 <TableHead>{t.revenue.bookings}</TableHead>
+                <TableHead>{t.revenue.fromBookings}</TableHead>
+                <TableHead>{t.revenue.kept}</TableHead>
                 <TableHead>{t.revenue.revenue}</TableHead>
               </TableRow>
             </TableHeader>
@@ -191,12 +193,16 @@ function Reports({ report }: { report: ReportData }) {
                 <TableRow key={entry.month}>
                   <TableCell>{formatMonth(entry.month)}</TableCell>
                   <TableCell>{entry.bookings}</TableCell>
+                  <TableCell>{formatCurrency(entry.fromBookings)}</TableCell>
+                  <TableCell>{formatCurrency(entry.kept)}</TableCell>
                   <TableCell>{formatCurrency(entry.revenue)}</TableCell>
                 </TableRow>
               ))}
               <TableRow>
                 <TableCell className="font-semibold">{t.revenue.total}</TableCell>
                 <TableCell className="font-semibold">{report.totalBookings}</TableCell>
+                <TableCell className="font-semibold">{formatCurrency(report.totalFromBookings)}</TableCell>
+                <TableCell className="font-semibold">{formatCurrency(report.totalKept)}</TableCell>
                 <TableCell className="font-semibold">{formatCurrency(report.totalRevenue)}</TableCell>
               </TableRow>
             </TableBody>

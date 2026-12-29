@@ -2915,6 +2915,7 @@ export const content = {
         customersHint: "Added in this period",
         bookingsHint: "Picked up in this period",
         revenueHint: "Confirmed, active and completed",
+        revenueWithKept: (kept: string) => `Includes ${kept} kept from cancelled bookings`,
       },
       tabs: { chart: "Chart", table: "Table" },
       month: "Month",
@@ -2935,9 +2936,11 @@ export const content = {
       revenue: {
         title: "Bookings and Revenue",
         description:
-          "By pick-up month. Revenue counts confirmed, active and completed bookings. Pending and cancelled ones are left out.",
+          "By pick-up month. Revenue counts confirmed, active and completed bookings, plus the fees and down payments you kept from cancelled ones.",
         chartLabel: "Revenue per month",
         bookings: "Bookings",
+        fromBookings: "From bookings",
+        kept: "Kept from cancellations",
         revenue: "Revenue",
         total: "Total",
       },
