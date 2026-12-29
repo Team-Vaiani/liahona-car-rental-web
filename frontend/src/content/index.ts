@@ -162,6 +162,9 @@ export const content = {
     messageTooShort: "Please write at least 10 characters.",
     dateInPast: "Choose today or a future date.",
     returnBeforePickup: "Return must be after pick-up.",
+    pickupPassed: "That time has already passed today. Choose a later time.",
+    tooFarAhead: "Choose a pick-up date within the next two years.",
+    rentalTooLong: "Rentals can be up to a year long. Please contact us for longer.",
     consent: "Please tick this box to continue.",
     passwordShort: "Use at least 8 characters.",
     code: "Enter the 6-digit code.",
@@ -1095,6 +1098,11 @@ export const content = {
           body: "Please choose a vehicle again.",
           action: "Choose a Vehicle",
         },
+        too_many_requests: {
+          title: "Too Many Requests",
+          body: "We received many requests from your network. Please wait an hour and try again, or contact us.",
+          action: "",
+        },
         unknown: {
           title: "We Could Not Save Your Booking",
           body: "Something went wrong. Please try again.",
@@ -1915,6 +1923,8 @@ export const content = {
         trip: "Trip",
         customer: "Customer",
         viewCustomer: "View customer",
+        /** Shown when a booking was sent with another name or phone than the customer record has. */
+        sentWith: (contact: string) => `This booking was sent with: ${contact}`,
         payment: "Payment",
         method: "Method",
         amount: "Amount",

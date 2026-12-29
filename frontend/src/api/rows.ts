@@ -247,6 +247,9 @@ export interface BookingRow {
   cancellation_reason: string | null;
   cancelled_at: string | null;
   notes: string;
+  /** Added by …_form_safeguards.sql: the name and phone the booking was sent with. */
+  contact_name?: string | null;
+  contact_phone?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -299,6 +302,8 @@ export const toBooking = (row: BookingRow, paymentId: string | null): Booking =>
       : null,
   paymentId,
   notes: row.notes,
+  contactName: row.contact_name ?? null,
+  contactPhone: row.contact_phone ?? null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });

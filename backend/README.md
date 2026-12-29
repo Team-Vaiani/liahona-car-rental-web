@@ -61,6 +61,7 @@ The website (`frontend/src/api`) reads and writes these tables and calls these f
 | `…_liahona_vehicle_photos.sql` | **Liahona vehicle photos**: each car gets its white-background model shot back, now with the Liahona logo on the number plate; the motorcycles get their studio cutouts. Cars that already have staff uploads are left alone. |
 | `…_liahona_transparent_vehicle_photos.sql` | **Transparent vehicle photos**: the cars' model shots are now transparent cutouts, so the `original` flag (a photo with its own white background) is dropped from them and they sit on the vehicle stage like the motorcycles. Staff uploads are left alone. |
 | `…_liahona_tours.sql` | **Liahona's tours** (Website editor → Tours): the four tours on the Tours page, as `trips` rows (`tagline`, `photos` = the card photo, `itinerary` = the places to visit with their photos, `price` 0 = "Contact Us for Rates"). The `manage_trips` permission ("Manage tours") is back, given to every role that edits the website's pages. Guests ask through the contact form, so `create_trip_booking` can no longer be called from the website |
+| `…_form_safeguards.sql` | **Safeguards for the public forms**: hourly limits per visitor on bookings, messages, reviews and photo uploads (`limit_requests`, `request_log`); photos go in a folder given out by `start_upload()`; bookings keep the name and phone they were sent with (`contact_name`, `contact_phone`) and an existing customer's record only changes for the signed-in owner of its email; the same request sent twice in 10 minutes is one booking; checks on pick-up time, rental length and phone. **Deploy the website before applying it.** |
 
 **New tables and functions need grants.** Add `grant …` statements for them in the same migration, as
 in `…_table_privileges.sql`; row-level security then decides which rows each role sees.
@@ -77,6 +78,7 @@ values.
 | --- | --- |
 | `create_trip_booking(trip_slug, pickup_location, dropoff_location, pickup_date, pickup_time, days, passengers, ...)` | `createTripBooking`: **not used by Liahona, nobody may call it** (`…_liahona_tours.sql`). books a published trip with a price (the van hire for 1 to 30 days, a transfer with a drop-off place), checks `expected_total`, reuses the customer by email, attaches the valid ID photo |
 | `create_booking_request(...)` | `createBooking`: prices the booking from the current rates (plus the delivery and collection fees of the places' pins, `pickup_lat`/`pickup_lng`/`return_lat`/`return_lng`), checks `expected_total`, reuses the customer by email, attaches the uploaded photos |
+| `start_upload()` | A new folder id for the document or review photos a visitor is about to upload |
 | `delivery_quote(lat, lng)` | `getDeliveryQuote`: the delivery area of a pin and its fees, for the booking form |
 | `get_booking_by_reference(reference)` | `getBookingByReference` (shows only the customer's name) |
 | `get_own_booking(reference, email)` | `getOwnBooking` |

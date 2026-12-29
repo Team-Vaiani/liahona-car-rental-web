@@ -3,7 +3,7 @@ import { todayISO } from "@/lib/dates";
 import { searchTasks, type TaskListParams, type TaskRow as TaskListRow } from "@/lib/task-search";
 import type { Paginated, Task } from "@/types";
 import { requireStaff } from "./auth";
-import { ApiError, check, toApiError, unwrap } from "./client";
+import { ApiError, check, toApiError, unwrap, fetchAll } from "./client";
 import { activitySubject, toTask, type TaskRow } from "./rows";
 import { db } from "./supabase";
 
@@ -30,7 +30,9 @@ function toRows(rows: TaskWithNames[]): TaskListRow[] {
 
 export async function listTasks(params: TaskListParams): Promise<Paginated<TaskListRow>> {
   const { userId } = await requireStaff();
-  const rows = unwrap(await db().from("tasks").select(WITH_NAMES)) as TaskWithNames[];
+  const rows = await fetchAll<TaskWithNames>((from, to) =>
+    db().from("tasks").select(WITH_NAMES).order("created_at").order("id").range(from, to),
+  );
   return searchTasks(toRows(rows), params, userId);
 }
 
@@ -48,11 +50,9 @@ export async function listTasksFor(linkedType: "lead" | "customer", linkedId: st
 /** Names for the "linked to" picker in the task form. */
 export async function listLinkOptions(type: "lead" | "customer"): Promise<{ id: string; name: string }[]> {
   await requireStaff();
-  const rows = unwrap(await db().from(type === "lead" ? "leads" : "customers").select("id, name").order("name")) as {
-    id: string;
-    name: string;
-  }[];
-  return rows;
+  return fetchAll((from, to) =>
+    db().from(type === "lead" ? "leads" : "customers").select("id, name").order("name").order("id").range(from, to),
+  );
 }
 
 export interface TaskInput {

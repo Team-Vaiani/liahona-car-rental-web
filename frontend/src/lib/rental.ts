@@ -6,6 +6,10 @@ import { buildQuote } from "./pricing";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
+/** How far ahead a car can be booked, and the longest rental. */
+const MAX_DAYS_AHEAD = 730;
+const MAX_RENTAL_DAYS = 365;
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const time = z.string().regex(/^\d{2}:\d{2}$/);
 
@@ -28,8 +32,22 @@ export const returnAfterPickup = {
   error: { path: ["returnDate"], message: content.validation.returnBeforePickup },
 };
 
+/** The other limits the database checks (…_form_safeguards.sql), as schema rules. */
+export function checkRentalLimits(
+  v: { pickupDate: string; pickupTime: string; returnDate: string; returnTime: string },
+  ctx: z.RefinementCtx,
+) {
+  const today = todayISO();
+  const fail = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+  if (v.pickupDate === today && toTimestamp(v.pickupDate, v.pickupTime) < Date.now()) fail("pickupDate", content.validation.pickupPassed);
+  if (v.pickupDate > addDaysISO(today, MAX_DAYS_AHEAD)) fail("pickupDate", content.validation.tooFarAhead);
+  else if (v.returnDate > addDaysISO(v.pickupDate, MAX_RENTAL_DAYS)) fail("returnDate", content.validation.rentalTooLong);
+}
+
 /** Where and when: shared by the home quick search, the catalog and the booking flow. */
-export const rentalSearchSchema = rentalFields.refine(returnAfterPickup.check, returnAfterPickup.error);
+export const rentalSearchSchema = rentalFields
+  .refine(returnAfterPickup.check, returnAfterPickup.error)
+  .superRefine(checkRentalLimits);
 
 export type RentalSearch = z.infer<typeof rentalSearchSchema>;
 

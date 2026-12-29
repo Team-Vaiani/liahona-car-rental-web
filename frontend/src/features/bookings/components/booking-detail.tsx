@@ -443,6 +443,12 @@ export function BookingDetail({ id }: { id: string }) {
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               <p className="font-medium">{customer.name}</p>
+              {((booking.contactPhone && booking.contactPhone !== customer.phone) ||
+                (booking.contactName && booking.contactName !== customer.name)) && (
+                <p className="text-sm text-muted">
+                  {t.sentWith([booking.contactName, booking.contactPhone].filter(Boolean).join(" · "))}
+                </p>
+              )}
               {can("view_customers") && (
                 <Button asChild variant="link" size="sm" className="self-start">
                   <Link href={`/admin/customers/${customer.id}`}>{t.viewCustomer}</Link>

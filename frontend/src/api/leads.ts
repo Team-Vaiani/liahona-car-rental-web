@@ -3,7 +3,7 @@ import type { LeadSource, LeadStage } from "@/lib/constants";
 import { searchLeads, type LeadListParams, type LeadRow as LeadListRow } from "@/lib/lead-search";
 import type { Lead, Paginated } from "@/types";
 import { requireStaff } from "./auth";
-import { ApiError, check, toApiError, unwrap } from "./client";
+import { ApiError, check, fetchAll, toApiError, unwrap } from "./client";
 import { toLead, type LeadRow } from "./rows";
 import { db } from "./supabase";
 
@@ -14,7 +14,9 @@ const LIST_SELECT = "*, contact_details(*), vehicle:vehicles!leads_vehicle_inter
 type LeadWithNames = LeadRow & { vehicle: { name: string } | null; assignee: { name: string } | null };
 
 async function loadLeadRows(): Promise<LeadListRow[]> {
-  const rows = unwrap(await db().from("leads").select(LIST_SELECT)) as LeadWithNames[];
+  const rows = await fetchAll<LeadWithNames>((from, to) =>
+    db().from("leads").select(LIST_SELECT).order("created_at").order("id").range(from, to),
+  );
   return rows.map(({ vehicle, assignee, ...row }) => ({
     ...toLead(row),
     vehicleName: vehicle?.name ?? null,

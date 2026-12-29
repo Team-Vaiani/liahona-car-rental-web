@@ -1,6 +1,6 @@
 import { buildReport, isValidRange, type ReportData, type ReportRange } from "@/lib/reports";
 import { requireStaff } from "./auth";
-import { ApiError, unwrap } from "./client";
+import { ApiError, fetchAll } from "./client";
 import { toBooking, toCustomer, toLead, type BookingRow, type CustomerRow, type LeadRow } from "./rows";
 import { db } from "./supabase";
 
@@ -13,15 +13,15 @@ export async function getReport(range: ReportRange): Promise<ReportData> {
   if (!isValidRange(range)) throw new ApiError("Invalid date range", 400, "unknown");
   const supabase = db();
   const [leads, customers, bookings] = await Promise.all([
-    supabase.from("leads").select("*"),
-    supabase.from("customers").select("*"),
-    supabase.from("bookings").select("*"),
+    fetchAll<LeadRow>((from, to) => supabase.from("leads").select("*").order("created_at").order("id").range(from, to)),
+    fetchAll<CustomerRow>((from, to) => supabase.from("customers").select("*").order("created_at").order("id").range(from, to)),
+    fetchAll<BookingRow>((from, to) => supabase.from("bookings").select("*").order("created_at").order("id").range(from, to)),
   ]);
   return buildReport(
     {
-      leads: (unwrap(leads) as LeadRow[]).map(toLead),
-      customers: (unwrap(customers) as CustomerRow[]).map(toCustomer),
-      bookings: (unwrap(bookings) as BookingRow[]).map((row) => toBooking(row, null)),
+      leads: leads.map(toLead),
+      customers: customers.map(toCustomer),
+      bookings: bookings.map((row) => toBooking(row, null)),
     },
     range,
   );

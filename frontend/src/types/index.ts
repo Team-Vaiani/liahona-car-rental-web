@@ -221,6 +221,9 @@ export interface Booking {
   approvedAt?: string | null;
   /** Set when the customer cancelled the booking themselves (only possible before paying). */
   cancellation?: { by: "customer"; reason: string; at: string } | null;
+  /** The name and phone the booking was sent with (staff pages); null = see the customer. */
+  contactName?: string | null;
+  contactPhone?: string | null;
   paymentId: string | null;
   notes: string;
   createdAt: string;

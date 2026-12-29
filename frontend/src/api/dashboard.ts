@@ -2,7 +2,7 @@ import { isWaitingForDocumentCheck } from "@/lib/booking-status";
 import { LEAD_STAGES, type BookingStatus, type DocumentStatus, type LeadStage, type TaskStatus } from "@/lib/constants";
 import { todayISO, toManilaDate } from "@/lib/dates";
 import { requireStaff } from "./auth";
-import { unwrap } from "./client";
+import { fetchAll } from "./client";
 import { one } from "./rows";
 import { db } from "./supabase";
 
@@ -18,18 +18,16 @@ export interface DashboardSummary {
 export async function getDashboardSummary(): Promise<DashboardSummary> {
   await requireStaff();
   const supabase = db();
-  const [leads, customers, bookings, tasks] = await Promise.all([
-    supabase.from("leads").select("stage"),
-    supabase.from("customers").select("created_at"),
-    supabase.from("bookings").select("status, documents_status, payment:payments(id)"),
-    supabase.from("tasks").select("status, due_date"),
+  const [leadRows, customerRows, bookings, tasks] = await Promise.all([
+    fetchAll<{ stage: LeadStage }>((from, to) => supabase.from("leads").select("stage").order("created_at").order("id").range(from, to)),
+    fetchAll<{ created_at: string }>((from, to) => supabase.from("customers").select("created_at").order("created_at").order("id").range(from, to)),
+    fetchAll<{ status: BookingStatus; documents_status: DocumentStatus | null; payment: { id: string } | { id: string }[] | null }>((from, to) =>
+      supabase.from("bookings").select("status, documents_status, payment:payments(id)").order("created_at").order("id").range(from, to),
+    ),
+    fetchAll<{ status: TaskStatus; due_date: string }>((from, to) => supabase.from("tasks").select("status, due_date").order("created_at").order("id").range(from, to)),
   ]);
-  const leadRows = unwrap(leads) as { stage: LeadStage }[];
-  const customerRows = unwrap(customers) as { created_at: string }[];
-  const bookingRows = (
-    unwrap(bookings) as { status: BookingStatus; documents_status: DocumentStatus | null; payment: { id: string } | { id: string }[] | null }[]
-  ).map((b) => ({ status: b.status, documentsStatus: b.documents_status, paymentId: one(b.payment)?.id ?? null }));
-  const openTasks = (unwrap(tasks) as { status: TaskStatus; due_date: string }[]).filter((t) => t.status === "open");
+  const bookingRows = bookings.map((b) => ({ status: b.status, documentsStatus: b.documents_status, paymentId: one(b.payment)?.id ?? null }));
+  const openTasks = tasks.filter((t) => t.status === "open");
 
   const byStage = Object.fromEntries(
     LEAD_STAGES.map((stage) => [stage, leadRows.filter((l) => l.stage === stage).length]),

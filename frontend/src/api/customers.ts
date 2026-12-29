@@ -1,15 +1,15 @@
 import { searchCustomers, type CustomerListParams, type CustomerRow as CustomerListRow } from "@/lib/customer-search";
 import type { Booking, Customer, Paginated } from "@/types";
 import { requireStaff } from "./auth";
-import { ApiError, check, toApiError, unwrap } from "./client";
+import { ApiError, check, fetchAll, toApiError } from "./client";
 import { one, toBooking, toCustomer, type BookingRow, type CustomerRow } from "./rows";
 import { db } from "./supabase";
 
 export async function listCustomers(params: CustomerListParams): Promise<Paginated<CustomerListRow>> {
   await requireStaff();
-  const rows = unwrap(await db().from("customers").select("*, contact_details(*), bookings(count)")) as (CustomerRow & {
-    bookings: { count: number }[] | { count: number } | null;
-  })[];
+  const rows = await fetchAll<CustomerRow & { bookings: { count: number }[] | { count: number } | null }>((from, to) =>
+    db().from("customers").select("*, contact_details(*), bookings(count)").order("created_at").order("id").range(from, to),
+  );
   return searchCustomers(
     rows.map(({ bookings, ...row }) => ({ ...toCustomer(row), bookingCount: one(bookings)?.count ?? 0 })),
     params,

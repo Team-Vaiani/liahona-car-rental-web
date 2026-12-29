@@ -1,7 +1,8 @@
 import type { PublicReview, Review } from "@/types";
 import { requireStaff } from "./auth";
-import { ApiError, check, toApiError, unwrap } from "./client";
+import { ApiError, check, fetchAll, toApiError, unwrap } from "./client";
 import { toReview, type ReviewRow } from "./rows";
+import { startUpload } from "./uploads";
 import { db, isSupabaseConfigured, REVIEW_PHOTOS_BUCKET } from "./supabase";
 
 export interface ReviewInput {
@@ -33,7 +34,7 @@ export async function submitReview(input: ReviewInput): Promise<void> {
   let path: string | null = null;
   if (input.photo) {
     const blob = await (await fetch(input.photo)).blob();
-    path = `website/${crypto.randomUUID()}.jpg`;
+    path = `website/${await startUpload()}.jpg`;
     const { error } = await db().storage.from(REVIEW_PHOTOS_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
     if (error) throw new ApiError(`Could not upload the photo: ${error.message}`, 500, "unknown");
   }
@@ -72,7 +73,9 @@ export async function listPublishedReviews(): Promise<PublicReview[]> {
 /** Staff only: every review, shown or not. */
 export async function listReviews(): Promise<Review[]> {
   await requireStaff();
-  const rows = unwrap(await db().from("reviews").select("*").order("created_at", { ascending: false }));
+  const rows = await fetchAll<ReviewRow>((from, to) =>
+    db().from("reviews").select("*").order("created_at", { ascending: false }).order("id").range(from, to),
+  );
   return (rows as ReviewRow[]).map((row) => toReview(row, photoUrl(row.photo_path)));
 }
 
