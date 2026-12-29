@@ -2,7 +2,7 @@ import type { BookingDetails } from "@/api/bookings";
 import { content } from "@/content";
 import { OUTSIDE_AREA, type DeliveryQuote, type GeoPoint } from "@/lib/delivery";
 import { MAPS_API_KEY } from "@/lib/maps";
-import { amountOwed, splitDownPayment, type Quote } from "@/lib/pricing";
+import { amountOwed, balanceDue, splitDownPayment, type Quote } from "@/lib/pricing";
 import { countRentalDays } from "@/lib/rental";
 import type { Vehicle } from "@/types";
 import type { FlowState } from "./flow-store";
@@ -49,7 +49,7 @@ export interface SummaryData {
   /** Paid above the price, after a change made the booking cheaper. */
   toRefund?: number;
   /**
-   * "Pay at pick-up": the down payment and the balance left for pick-up. `paidWith` is set once
+   * "Pay at pick-up": the down payment and the balance left for pick-up (0: received, or cancelled). `paidWith` is set once
    * the down payment has been paid (on a saved booking).
    */
   downPayment: { amount: number; balance: number; paidWith: string | null } | null;
@@ -183,7 +183,7 @@ export function summaryFromBooking(
     downPayment: payment?.downPayment
       ? {
           amount: payment.downPayment.amount,
-          balance: payment.amount - payment.downPayment.amount,
+          balance: balanceDue(booking, payment),
           // Not "paid" yet while staff check a payment made by QR code.
           paidWith: payment.status === "processing" ? null : content.enums.paymentMethod[payment.downPayment.method],
         }

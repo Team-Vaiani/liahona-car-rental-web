@@ -39,6 +39,7 @@ export type ApiErrorCode =
   | "long_term"
   | "gateway_unavailable"
   | "refund_failed"
+  | "refund_uncertain"
   | "email_not_sent"
   | "too_soon"
   | "too_many_requests"
@@ -105,6 +106,11 @@ export function toApiError(error: DatabaseError): ApiError {
   // 42501 = permission denied (row-level security, or not signed in).
   if (error.code === "42501") return new ApiError("You are not allowed to do this", 403, "forbidden");
   return new ApiError(error.message, 500, "unknown");
+}
+
+/** Whether signing in failed because of the email or password, not the connection, the server or a rate limit. */
+export function isWrongPassword(error: { status?: number } | null): boolean {
+  return !error || (error.status !== undefined && error.status >= 400 && error.status < 500 && error.status !== 429);
 }
 
 /** Unwraps a supabase-js result: the data, or the error as an ApiError. */

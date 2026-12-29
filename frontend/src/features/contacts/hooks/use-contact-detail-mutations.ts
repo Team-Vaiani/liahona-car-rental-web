@@ -35,6 +35,7 @@ export function useContactDetailMutations(owner: ContactOwner, ownerId: string) 
     remove: useMutation({
       mutationFn: (detailId: string) => removeContactDetail(owner, ownerId, detailId),
       onSuccess,
+      onError: () => toast({ title: content.admin.common.saveError, variant: "danger" }),
     }),
   };
 }

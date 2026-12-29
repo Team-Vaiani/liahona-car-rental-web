@@ -6,6 +6,7 @@ import {
   changeBookingStatus,
   deleteBooking,
   markBookingPaid,
+  markPaymentNotReceived,
   markPaymentReceived,
   receiveExtraPayment,
   refundBooking,
@@ -84,6 +85,21 @@ export function useBookingMutations() {
         });
       },
     }),
+    paymentNotReceived: useMutation({
+      mutationFn: markPaymentNotReceived,
+      onSuccess: () => {
+        refresh();
+        toast({ title: t.detail.markPaidInFull.notReceivedDone, variant: "success" });
+      },
+      onError: (error) => {
+        refresh();
+        toast({
+          title:
+            error instanceof ApiError && error.code === "not_payable" ? t.detail.markPaidInFull.notPayable : content.admin.common.saveError,
+          variant: "danger",
+        });
+      },
+    }),
     /** Errors are shown in the refund dialog itself (e.g. PayMongo refused), so staff can refund by hand. */
     refund: useMutation({
       mutationFn: (input: RefundInput) => refundBooking(input),
@@ -124,10 +140,17 @@ export function useBookingMutations() {
       },
     }),
     markPaid: useMutation({
-      mutationFn: (bookingId: string) => markPaymentReceived(bookingId),
+      mutationFn: markPaymentReceived,
       onSuccess: () => {
         refresh();
         toast({ title: t.detail.paymentReceived, variant: "success" });
+      },
+      onError: (error) => {
+        refresh();
+        toast({
+          title: error instanceof ApiError && error.code === "not_payable" ? t.detail.balanceChanged : content.admin.common.saveError,
+          variant: "danger",
+        });
       },
     }),
   };

@@ -12,7 +12,8 @@ import { canCustomerCancel, isAwaitingPayment, isPaymentOverdue, paymentDeadline
 import { cn } from "@/lib/cn";
 import { needsDocuments } from "@/lib/constants";
 import { formatCurrency } from "@/lib/currency";
-import { formatDateLong, formatDateTime } from "@/lib/dates";
+import { formatDateTime } from "@/lib/dates";
+import { balanceDue } from "@/lib/pricing";
 import { ownBookingsKey, useAccount } from "../hooks/use-account";
 
 const t = content.account.bookings;
@@ -40,8 +41,8 @@ function describe({ booking, payment }: BookingDetails) {
       return payOrOverdue(booking.reference, booking, deadline);
     case "confirmed":
       return {
-        text: payment?.downPayment
-          ? t.state.balanceDue(formatCurrency(booking.total - payment.downPayment.amount))
+        text: balanceDue(booking, payment)
+          ? t.state.balanceDue(formatCurrency(balanceDue(booking, payment)))
           : t.state.paid,
         action: null,
       };

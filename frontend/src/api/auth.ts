@@ -1,6 +1,6 @@
 import { knownPermissions } from "@/lib/constants";
 import type { StaffAccess } from "@/lib/permissions";
-import { ApiError } from "./client";
+import { ApiError, toApiError, isWrongPassword } from "./client";
 import { db } from "./supabase";
 
 /**
@@ -49,9 +49,19 @@ async function staffSession(userId: string, email: string): Promise<Session | nu
 export async function login(email: string, password: string): Promise<Session> {
   const supabase = db();
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+  if (!isWrongPassword(error)) throw new ApiError("Could not sign in", 503, "unknown");
   if (error || !data.user) throw new ApiError("Wrong email or password", 401, "invalid_credentials");
 
-  const { data: staff } = await supabase.from("staff").select(STAFF_SELECT).eq("id", data.user.id).maybeSingle<StaffWithRole>();
+  const { data: staff, error: staffError } = await supabase
+    .from("staff")
+    .select(STAFF_SELECT)
+    .eq("id", data.user.id)
+    .maybeSingle<StaffWithRole>();
+  // The account could not be checked: not the same as a wrong password.
+  if (staffError) {
+    await supabase.auth.signOut();
+    throw toApiError(staffError);
+  }
   if (!staff || !staff.active) {
     // A website customer's account, or a deactivated staff member: don't stay signed in.
     await supabase.auth.signOut();

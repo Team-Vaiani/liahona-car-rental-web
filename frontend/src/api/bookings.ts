@@ -213,7 +213,7 @@ export async function listOwnBookings(): Promise<BookingDetails[]> {
       .order("created_at", { ascending: false }),
   ) as (BookingRow & { vehicle: VehicleRow | null; customer: CustomerRow | null; payment: PaymentRow | PaymentRow[] | null })[];
   return rows.flatMap(({ vehicle, customer, payment, ...booking }) => {
-    if ((!vehicle && !booking.trip_name) || !customer) return [];
+    if (!customer) return [];
     const paymentRow = one(payment);
     return [{ booking, vehicle, customer, payment: paymentRow } as BookingDetailsJson].map(fromJson);
   });
@@ -236,6 +236,8 @@ export interface PayForBookingInput {
   qrMethod?: QrMethod;
   /** Paid by scanning the company's QR code: the reference number on the customer's receipt. */
   manualReference?: string;
+  /** Paid by scanning the company's QR code: the screenshot of the payment, a JPEG data URL (compressPhoto). */
+  proof?: string;
 }
 
 export type PayForBookingResult =

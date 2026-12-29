@@ -9,6 +9,8 @@ import { ownBookingsKey } from "@/features/account/hooks/use-account";
 import { usePaymentOptions } from "@/features/payment-options/hooks/use-payment-options";
 import type { PaymentPlan, QrMethod } from "@/lib/constants";
 import { offeredPlans, qrFallbackMethods } from "@/lib/payment-options";
+import { ONLINE_PAYMENTS } from "@/lib/site";
+import type { UploadedDocument } from "@/types";
 import { confirmationPath } from "../steps";
 
 /** How often the pay page asks whether the payment has arrived, once the customer is back from PayMongo. */
@@ -51,6 +53,8 @@ export function usePayBooking(
   const qrOption = (qrMethod && options.data?.find((option) => option.method === qrMethod)) || null;
   /** Paid by QR code: the reference number on the customer's receipt (optional). */
   const [manualReference, setManualReference] = useState("");
+  /** Paid by QR code: the customer's screenshot of the payment. */
+  const [proof, setProof] = useState<UploadedDocument | null>(null);
 
   function refreshBooking() {
     queryClient.invalidateQueries({ queryKey: ["booking", reference.toUpperCase()] });
@@ -102,8 +106,10 @@ export function usePayBooking(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paidBooking?.reference]);
 
+  // A lost connection or a server error says nothing about the payment: keep asking. Only a refusal is final.
+  const refused = check.error instanceof ApiError && check.error.status >= 400 && check.error.status < 500;
   /** Back from the checkout page: still confirming, or what went wrong (nothing was charged). */
-  const checkFailed = check.data?.status === "failed" || check.data?.status === "expired" || check.isError;
+  const checkFailed = check.data?.status === "failed" || check.data?.status === "expired" || refused;
   const returnState: "checking" | "cancelled" | "failed" | null = returned.cancelled
     ? "cancelled"
     : waiting
@@ -132,9 +138,9 @@ export function usePayBooking(
       online.reset();
       byQr.reset();
     },
-    /** The company's QR codes, offered once paying online has failed (none uploaded: no fallback). */
+    /** The company's QR codes, offered once paying online has failed or while it is off (none uploaded: not offered). */
     qrMethods,
-    showQrFallback: onlineFailed && qrMethods.length > 0,
+    showQrFallback: (onlineFailed || !ONLINE_PAYMENTS) && qrMethods.length > 0,
     qrMethod,
     selectQrMethod: (next: QrMethod) => {
       setQrMethod(next);
@@ -144,6 +150,8 @@ export function usePayBooking(
     qrOption,
     manualReference,
     setManualReference,
+    proof,
+    setProof,
     /** Paid by QR code: the customer said they paid. Staff check the payment. */
     reported: byQr.data?.status === "reported",
     /** Stays true while the page moves on to the checkout page. */
@@ -161,8 +169,8 @@ export function usePayBooking(
       if (plan) online.mutate({ reference, email, plan });
     },
     payByQr: () => {
-      if (plan && qrMethod)
-        byQr.mutate({ reference, email, plan, qrMethod, manualReference: manualReference.trim() || undefined });
+      if (plan && qrMethod && proof)
+        byQr.mutate({ reference, email, plan, qrMethod, manualReference: manualReference.trim() || undefined, proof: proof.dataUrl });
     },
   };
 }

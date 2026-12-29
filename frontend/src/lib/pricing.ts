@@ -100,3 +100,15 @@ export function buildQuote({
 export function amountOwed(booking: Pick<Booking, "total" | "status">, payment: Pick<Payment, "status" | "amount"> | null): number {
   return payment?.status === "paid" && booking.status !== "cancelled" ? booking.total - payment.amount : 0;
 }
+
+/**
+ * "Pay at pick-up": what is still to be paid of the balance. 0 once staff received it, and on a cancelled
+ * booking, where nothing more is asked for.
+ */
+export function balanceDue(
+  booking: Pick<Booking, "status">,
+  payment: Pick<Payment, "status" | "amount" | "downPayment"> | null,
+): number {
+  if (!payment?.downPayment || booking.status === "cancelled") return 0;
+  return payment.status === "pending" || payment.status === "processing" ? payment.amount - payment.downPayment.amount : 0;
+}

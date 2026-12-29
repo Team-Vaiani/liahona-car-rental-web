@@ -30,11 +30,12 @@ import { BOOKING_TRANSITIONS, isPaymentOverdue, paymentDeadline } from "@/lib/bo
 import { ONLINE_PAYMENT_METHODS, type BookingStatus, type OnlinePaymentMethod } from "@/lib/constants";
 import { formatCurrency } from "@/lib/currency";
 import { formatDateTime } from "@/lib/dates";
-import { amountOwed, splitDownPayment } from "@/lib/pricing";
+import { amountOwed, balanceDue as balanceLeft, splitDownPayment } from "@/lib/pricing";
 import { useBookingMutations } from "../hooks/use-booking-mutations";
 import { useBooking } from "../hooks/use-bookings";
 import { BookingChanges, ChangeBooking } from "./change-booking";
 import { CancelPaidBooking, NoShowException, RefundDifference } from "./cancel-paid-booking";
+import { PaymentProof } from "./payment-proof";
 import { QuickReasons } from "./quick-reasons";
 import { BookingStatusBadge, PaymentStatusBadge } from "./booking-status-badge";
 
@@ -45,12 +46,14 @@ const DOCUMENT_BADGE = { pending: "warning", verified: "success", rejected: "dan
 export function BookingDetail({ id }: { id: string }) {
   const router = useRouter();
   const query = useBooking(id);
-  const { changeStatus, markPaid, markBookingPaid, receiveExtra, reviewDocuments, remove } = useBookingMutations();
+  const { changeStatus, markPaid, markBookingPaid, paymentNotReceived, receiveExtra, reviewDocuments, remove } = useBookingMutations();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   /** "Mark as paid in full": how it was paid, while the dialog is open. */
   const [paidWith, setPaidWith] = useState<OnlinePaymentMethod | null>(null);
-  const [confirmingDownPayment, setConfirmingDownPayment] = useState(false);
+  /** "Mark down payment received": how it was paid, while the dialog is open. */
+  const [downPaidWith, setDownPaidWith] = useState<OnlinePaymentMethod | null>(null);
+  const [confirmingNotReceived, setConfirmingNotReceived] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [showReasonError, setShowReasonError] = useState(false);
@@ -280,18 +283,28 @@ export function BookingDetail({ id }: { id: string }) {
                     </div>
                   )
                 ))}
+              {reported?.proofUrl && <PaymentProof url={reported.proofUrl} />}
               {canManage && payable && (payment === null || reported) && (
                 <div className="flex flex-col gap-2">
-                  <Button disabled={markBookingPaid.isPending} onClick={() => setPaidWith(reportedWith ?? "gcash")}>
+                  {/* What the customer says they paid comes first. */}
+                  <Button
+                    variant={reported?.method === "pay_at_pickup" ? "outline" : "primary"}
+                    className={reported?.method === "pay_at_pickup" ? "order-1" : undefined}
+                    disabled={markBookingPaid.isPending}
+                    onClick={() => setPaidWith(reportedWith ?? "gcash")}
+                  >
                     {t.markPaidInFull.button}
                   </Button>
-                  {reported?.method === "pay_at_pickup" && (
-                    <Button
-                      variant="outline"
-                      disabled={markBookingPaid.isPending}
-                      onClick={() => setConfirmingDownPayment(true)}
-                    >
-                      {t.markPaidInFull.downPaymentButton}
+                  <Button
+                    variant={reported?.method === "pay_at_pickup" ? "primary" : "outline"}
+                    disabled={markBookingPaid.isPending}
+                    onClick={() => setDownPaidWith(reportedWith ?? "gcash")}
+                  >
+                    {t.markPaidInFull.downPaymentButton}
+                  </Button>
+                  {reported && (
+                    <Button variant="outline" className="order-2" onClick={() => setConfirmingNotReceived(true)}>
+                      {t.markPaidInFull.notReceivedButton}
                     </Button>
                   )}
                 </div>
@@ -399,10 +412,12 @@ export function BookingDetail({ id }: { id: string }) {
                         </dt>
                         <dd className="font-medium">{formatCurrency(payment.downPayment.amount)}</dd>
                       </div>
-                      <div>
-                        <dt className="text-sm text-muted">{t.balance}</dt>
-                        <dd className="font-medium">{formatCurrency(payment.amount - payment.downPayment.amount)}</dd>
-                      </div>
+                      {balanceLeft(booking, payment) > 0 && (
+                        <div>
+                          <dt className="text-sm text-muted">{t.balance}</dt>
+                          <dd className="font-medium">{formatCurrency(balanceLeft(booking, payment))}</dd>
+                        </div>
+                      )}
                     </>
                   )}
                   <div>
@@ -428,8 +443,9 @@ export function BookingDetail({ id }: { id: string }) {
                     </div>
                   )}
                 </dl>
+                {!reported && payment.proofUrl && <PaymentProof url={payment.proofUrl} />}
                 {canManage && payment.status === "pending" && booking.status !== "cancelled" && (
-                  <Button variant="outline" loading={markPaid.isPending} onClick={() => markPaid.mutate(booking.id)}>
+                  <Button variant="outline" loading={markPaid.isPending} onClick={() => markPaid.mutate({ id: booking.id, amount: payment.amount - (payment.downPayment?.amount ?? 0) })}>
                     {t.markPaid}
                   </Button>
                 )}
@@ -529,24 +545,58 @@ export function BookingDetail({ id }: { id: string }) {
         </FormField>
       </Modal>
 
-      <ConfirmModal
-        open={confirmingDownPayment}
-        onOpenChange={setConfirmingDownPayment}
+      <Modal
+        open={downPaidWith !== null}
+        onOpenChange={(open) => !open && setDownPaidWith(null)}
         title={t.markPaidInFull.downPaymentTitle}
         description={t.markPaidInFull.downPaymentDescription(
           formatCurrency(splitDownPayment(booking.total).downPayment),
           formatCurrency(splitDownPayment(booking.total).balance),
         )}
-        confirmLabel={t.markPaidInFull.downPaymentConfirm}
-        cancelLabel={content.admin.common.cancel}
-        variant="default"
-        loading={markBookingPaid.isPending}
-        onConfirm={() =>
-          markBookingPaid.mutate(
-            { id: booking.id, method: null, downPaymentOnly: true },
-            { onSettled: () => setConfirmingDownPayment(false) },
-          )
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDownPaidWith(null)}>
+              {content.admin.common.cancel}
+            </Button>
+            <Button
+              loading={markBookingPaid.isPending}
+              onClick={() =>
+                markBookingPaid.mutate(
+                  { id: booking.id, method: downPaidWith, downPaymentOnly: true },
+                  { onSettled: () => setDownPaidWith(null) },
+                )
+              }
+            >
+              {t.markPaidInFull.downPaymentConfirm}
+            </Button>
+          </>
         }
+      >
+        <FormField label={t.markPaidInFull.methodLabel}>
+          <Select value={downPaidWith ?? ""} onChange={(e) => setDownPaidWith(e.target.value as OnlinePaymentMethod)}>
+            {ONLINE_PAYMENT_METHODS.map((method) => (
+              <option key={method} value={method}>
+                {content.enums.paymentMethod[method]}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+      </Modal>
+
+      <ConfirmModal
+        open={confirmingNotReceived}
+        onOpenChange={setConfirmingNotReceived}
+        title={t.markPaidInFull.notReceivedTitle}
+        description={
+          deadline && !isPaymentOverdue(booking)
+            ? t.markPaidInFull.notReceivedDescription(formatDateTime(deadline))
+            : t.markPaidInFull.notReceivedOverdue
+        }
+        confirmLabel={t.markPaidInFull.notReceivedConfirm}
+        cancelLabel={content.admin.common.cancel}
+        loading={paymentNotReceived.isPending}
+        onConfirm={() => paymentNotReceived.mutate(booking.id, { onSettled: () => setConfirmingNotReceived(false) })}
       />
 
       {cancelling && <CancelPaidBooking details={details} onClose={() => setCancelling(false)} />}

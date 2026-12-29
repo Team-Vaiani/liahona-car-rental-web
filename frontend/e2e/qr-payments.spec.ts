@@ -1,0 +1,139 @@
+import QRCode from "qrcode";
+import type { Page } from "@playwright/test";
+import { content } from "../src/content";
+import { formatCurrency } from "../src/lib/currency";
+import { splitDownPayment } from "../src/lib/pricing";
+import { runSql } from "./db";
+import { addApprovedBooking, loginAs, openOwnBooking, uploadPaymentProof, visit } from "./helpers";
+import { expect, test } from "./test";
+
+/** How customers pay without PayMongo: the company's QR code, confirmed by staff once the money arrives. */
+test.skip(!process.env.E2E_QR_ONLY, "Needs a build with online payments off (NEXT_PUBLIC_SHOW_MOCK_CONTROLS=false)");
+
+const pay = content.booking.payment;
+const d = content.admin.bookings.detail;
+const o = content.admin.paymentOptions;
+const gcash = content.enums.paymentMethod.gcash;
+
+async function uploadGcashQr(page: Page) {
+  await loginAs(page);
+  await visit(page, "/admin/payment-options");
+  await expect(page.getByText(o.offline.qrDescription)).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("PayMongo");
+  await page.getByRole("button", { name: new RegExp(gcash) }).click();
+  const panel = page.getByRole("region", { name: new RegExp(gcash) });
+  await panel.getByLabel(`${o.qr.title}: ${gcash}`).setInputFiles({
+    name: "gcash-qr.png",
+    mimeType: "image/png",
+    buffer: await QRCode.toBuffer("https://example.com/gcash"),
+  });
+  await expect(panel.getByRole("img", { name: o.qr.alt(gcash) })).toBeVisible();
+}
+
+async function openAsStaff(page: Page, reference: string) {
+  await visit(page, `/admin/bookings?q=${reference}`);
+  await page.getByRole("link", { name: reference }).click();
+  await expect(page.getByRole("heading", { level: 1, name: reference })).toBeVisible();
+  return page.getByRole("region", { name: d.status, exact: true });
+}
+
+async function sayPaid(customer: Page, plan: "full" | "down_payment", receipt: string) {
+  await customer.getByRole("radio", { name: new RegExp(`^${pay.plans[plan].label}`) }).check();
+  await expect(customer.getByRole("img", { name: pay.manual.imageAlt(gcash) })).toBeVisible();
+  await customer.getByLabel(pay.manual.receiptLabel).fill(receipt);
+  await customer.getByLabel(pay.terms).check();
+  await customer.getByRole("button", { name: pay.offline.qrSubmit }).click();
+  await expect(customer.getByText(pay.manual.proofRequired)).toBeVisible();
+  await uploadPaymentProof(customer);
+  await customer.getByRole("button", { name: pay.offline.qrSubmit }).click();
+  await expect(customer.getByRole("heading", { level: 1, name: content.booking.pay.reportedTitle })).toBeVisible();
+}
+
+const saved = (reference: string) =>
+  runSql<{ method: string; status: string; down: number | null; booking: string }>(`
+    select p.method, p.status, p.down_payment_amount as down, b.status as booking
+    from public.payments p join public.bookings b on b.id = p.booking_id where b.reference = '${reference}'`);
+
+const proofFiles = async (reference: string) =>
+  (
+    await runSql<{ n: number }>(`select count(*)::int as n from storage.objects o join public.bookings b
+      on o.name like 'payments/' || b.id || '/%' where b.reference = '${reference}'`)
+  )[0].n;
+
+test("without a QR code, the customer is asked to contact us", async ({ page }) => {
+  const { reference, email } = await addApprovedBooking(page);
+  await openOwnBooking(page, `/book/pay/${reference}`, email);
+  await expect(page.getByText(pay.offline.contactTitle)).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  const refused = await page.request.post("/api/payments", { data: { reference, email, plan: "full" } });
+  expect(refused.status()).toBe(502);
+});
+
+test("a payment that did not arrive, then a down payment that did", async ({ page, browser }) => {
+  const { reference, email, total } = await addApprovedBooking(page);
+  const { downPayment } = splitDownPayment(total);
+  await uploadGcashQr(page);
+  const customer = await (await browser.newContext()).newPage();
+
+  await test.step("The customer scans the code and says they paid in full", async () => {
+    await openOwnBooking(customer, `/book/pay/${reference}`, email);
+    await expect(customer.getByText(pay.gatewayNotice)).toHaveCount(0);
+    await sayPaid(customer, "full", "111");
+    expect(await saved(reference)).toEqual([{ method: "gcash", status: "processing", down: null, booking: "approved" }]);
+  });
+
+  await test.step("The money did not arrive: the booking waits for payment again", async () => {
+    const status = await openAsStaff(page, reference);
+    await expect(status).toContainText(d.markPaidInFull.reported(gcash));
+    await status.getByRole("button", { name: d.markPaidInFull.viewProof }).click();
+    const picture = page.getByRole("dialog").getByRole("img", { name: d.markPaidInFull.proof });
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await status.getByRole("button", { name: d.markPaidInFull.notReceivedButton }).click();
+    const dialog = page.getByRole("dialog", { name: d.markPaidInFull.notReceivedTitle });
+    await dialog.getByRole("button", { name: d.markPaidInFull.notReceivedConfirm }).click();
+    await expect(status).toContainText(d.documents.awaitingPayment);
+    expect(await saved(reference)).toEqual([]);
+    await expect.poll(() => proofFiles(reference)).toBe(0);
+  });
+
+  await test.step("The customer pays the down payment, and staff confirm it", async () => {
+    await openOwnBookingAgain(customer, reference);
+    await sayPaid(customer, "down_payment", "222");
+    await page.reload();
+    const status = page.getByRole("region", { name: d.status, exact: true });
+    await expect(status).toContainText(d.markPaidInFull.reportedDownPayment(gcash));
+    await status.getByRole("button", { name: d.markPaidInFull.downPaymentButton }).click();
+    const dialog = page.getByRole("dialog", { name: d.markPaidInFull.downPaymentTitle });
+    await expect(dialog).toContainText(formatCurrency(downPayment));
+    await expect(dialog.getByLabel(d.markPaidInFull.methodLabel)).toHaveValue("gcash");
+    await dialog.getByRole("button", { name: d.markPaidInFull.downPaymentConfirm }).click();
+    await expect(status.getByText(content.enums.bookingStatus.confirmed, { exact: true })).toBeVisible();
+    expect(await saved(reference)).toEqual([{ method: "pay_at_pickup", status: "pending", down: downPayment, booking: "confirmed" }]);
+    await expect(page.getByRole("button", { name: d.markPaidInFull.viewProof })).toBeVisible();
+    const emails = await runSql<{ event: string }>(`
+      select o.event from public.email_outbox o join public.bookings b on b.id = o.booking_id
+      where b.reference = '${reference}' and o.event = 'booking_confirmed'`);
+    expect(emails).toHaveLength(1);
+  });
+});
+
+/** The email is remembered in this browser, so the pay page opens without asking again. */
+async function openOwnBookingAgain(customer: Page, reference: string) {
+  await visit(customer, `/book/pay/${reference}`);
+  await expect(customer.getByRole("heading", { level: 1, name: pay.title })).toBeVisible();
+}
+
+test("staff record a down payment the customer did not report", async ({ page }) => {
+  const { reference, total } = await addApprovedBooking(page);
+  await loginAs(page);
+  const status = await openAsStaff(page, reference);
+  await status.getByRole("button", { name: d.markPaidInFull.downPaymentButton }).click();
+  const dialog = page.getByRole("dialog", { name: d.markPaidInFull.downPaymentTitle });
+  await dialog.getByLabel(d.markPaidInFull.methodLabel).selectOption("maya");
+  await dialog.getByRole("button", { name: d.markPaidInFull.downPaymentConfirm }).click();
+  await expect(status.getByText(content.enums.bookingStatus.confirmed, { exact: true })).toBeVisible();
+  expect(await saved(reference)).toEqual([
+    { method: "pay_at_pickup", status: "pending", down: splitDownPayment(total).downPayment, booking: "confirmed" },
+  ]);
+});

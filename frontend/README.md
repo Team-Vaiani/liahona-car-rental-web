@@ -87,7 +87,7 @@ With the **local** database, the demo data includes staff accounts and a custome
 all with the password **`demo1234`**: `admin@carrental.example` is the Owner, `enzo.carreon@carrental.example`
 a Co-Owner, and `liza.manalo@…` (Sales), `accounting@…` and `operations@…` show smaller roles.
 
-The payment "demo controls" only show while `NEXT_PUBLIC_SHOW_MOCK_CONTROLS` is not `false`.
+The payment "demo controls" only show while `NEXT_PUBLIC_SHOW_MOCK_CONTROLS` is `true`, and never on Vercel.
 
 ---
 
@@ -308,10 +308,14 @@ records it.
 approved or failed, so no real money moves. A test event never confirms a booking when the site uses the
 live key, and a live event never does with the test key.
 
-**Going live.** Switch to the `sk_live_…` key and the live webhook's secret, and set
-`NEXT_PUBLIC_SHOW_MOCK_CONTROLS=false` (it hides the demo note and turns off the demo checkout page).
+**Going live.** Switch to the `sk_live_…` key and the live webhook's secret, and redeploy.
 
-**Mock (the default, `PAYMENT_GATEWAY=mock`).** No PayMongo account needed: "Pay" opens the site's own
+**Without PayMongo, the live site takes no online payments.** The pay page then offers the company's QR codes
+(Payment options), or, when none is uploaded, asks the customer to call, text or email. Staff
+then mark the payment received (in full, or only the down payment) or not received.
+
+**Mock (`PAYMENT_GATEWAY=mock` with `NEXT_PUBLIC_SHOW_MOCK_CONTROLS=true`).** For development only: it never runs on
+Vercel, live or preview (`next.config.ts`). No PayMongo account needed: "Pay" opens the site's own
 **demo payment page** (`/book/pay/<reference>/mock-checkout`), whose Pay button records the payment the
 way PayMongo's webhook would. It only exists while the demo controls are shown. **Anyone with a booking's
 reference and email can "pay" for it with the mock**, so never take real bookings with it.
@@ -366,7 +370,7 @@ Copy `.env.example` to `.env.local`.
 | `NEXT_PUBLIC_SUPABASE_URL` | (none, required) | The Supabase project's URL (Project Settings → API). |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | (none, required) | The project's public **anon** (publishable) key. Safe in the browser: the database's security rules decide what it can do. |
 | `SUPABASE_SERVICE_ROLE_KEY` | (none, required on the server) | The **secret** service-role key, used only by `src/app/api` (payments, staff invitations). Never prefix it with `NEXT_PUBLIC_`, never commit it. |
-| `NEXT_PUBLIC_SHOW_MOCK_CONTROLS` | `true` | Shows the demo note on the pay page and turns on the demo payment page (`PAYMENT_GATEWAY=mock`). Set to `false` for production. |
+| `NEXT_PUBLIC_SHOW_MOCK_CONTROLS` | off | `true` turns on the demo payment page and its note while `PAYMENT_GATEWAY` is not `paymongo`. Ignored on Vercel. |
 | `PAYMENT_GATEWAY` | `mock` | Who takes online payments (section 6): `paymongo`, or `mock` for demos (the site's own demo payment page). |
 | `PAYMONGO_SECRET_KEY` | (none) | **Secret.** PayMongo's secret API key (`sk_test_…` or `sk_live_…`). Needed when `PAYMENT_GATEWAY=paymongo`. |
 | `NEXT_PUBLIC_GEOAPIFY_API_KEY` | (none) | Optional. Shows a map above the pick-up and return location fields and suggests places (in the Philippines) as visitors type; tapping the map or picking a suggestion fills the field. Also turns on the delivery fees and the maps on the Contact page and staff booking pages. Without it the fields are plain text boxes. See "Maps" below. |

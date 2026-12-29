@@ -10,6 +10,7 @@ import { canCustomerCancel, isAwaitingPayment, isPaymentOverdue, paymentDeadline
 import { formatCurrency } from "@/lib/currency";
 import { needsDocuments } from "@/lib/constants";
 import { formatDateTime } from "@/lib/dates";
+import { balanceDue } from "@/lib/pricing";
 import { useBookingDetails } from "../hooks/use-booking-details";
 import { useBookingFlow } from "../hooks/use-booking-flow";
 import { summaryFromBooking } from "../summary";
@@ -86,8 +87,8 @@ function describeStatus({ booking, payment }: BookingDetails) {
     default:
       return {
         title: w.titleConfirmed,
-        subtitle: payment?.downPayment
-          ? w.subtitleDownPayment(formatCurrency(booking.total - payment.downPayment.amount))
+        subtitle: balanceDue(booking, payment)
+          ? w.subtitleDownPayment(formatCurrency(balanceDue(booking, payment)))
           : w.subtitleConfirmed,
         action: null,
         steps: w.nextStepsConfirmed,

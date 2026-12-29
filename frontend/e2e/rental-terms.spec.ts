@@ -209,3 +209,54 @@ test("the cancellation rules are shown where the customer pays", async ({ page }
   await expect(rules).toContainText(b.payment.cancellation.noShow);
   await expectNoA11yViolations(page);
 });
+
+test("once the balance is received, nobody is told it is still due", async ({ page }) => {
+  const { reference, total, downPayment, status } = await openConfirmed(page, "down");
+  const balance = formatCurrency(total - downPayment);
+  const payment = page.getByRole("region", { name: d.payment, exact: true });
+  await expect(payment).toContainText(balance);
+  await payment.getByRole("button", { name: d.markPaid }).click();
+  await expect(status.getByRole("button", { name: d.actions.active })).toBeEnabled();
+  await expect(payment).not.toContainText(balance);
+  await visit(page, `/book/confirmation/${reference}`);
+  await expect(page.getByText(b.confirmation.subtitleConfirmed)).toBeVisible();
+  await expect(page.getByText(b.summary.balance)).toHaveCount(0);
+});
+
+test("an old page cannot record the balance of a cancelled booking", async ({ page }) => {
+  const { reference } = await openConfirmed(page, "down");
+  await runSql(`update public.bookings set status = 'cancelled', cancellation_kind = 'customer' where reference = '${reference}'`);
+  await page.getByRole("button", { name: d.markPaid }).click();
+  await expect(page.getByText(d.balanceChanged).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: d.status, exact: true }).getByText(cancelled, { exact: true })).toBeVisible();
+  await visit(page, `/book/confirmation/${reference}`);
+  await expect(page.getByText(b.confirmation.titleCancelled)).toBeVisible();
+  await expect(page.getByText(b.summary.balance)).toHaveCount(0);
+});
+
+test("a refund with no answer is never called a failed refund", async ({ page }) => {
+  const { status, dialog } = await openConfirmed(page, "full");
+  await status.getByRole("button", { name: d.refund.cancelButton }).click();
+  await dialog.getByRole("radio", { name: kind("customer") }).check();
+  await page.route("**/api/bookings/*/refund", (route) => route.abort());
+  await dialog.getByRole("button", { name: d.refund.confirm }).click();
+  await expect(dialog.getByText(d.refund.uncertain)).toBeVisible();
+  await expect(dialog.getByText(d.refund.failedHint)).toHaveCount(0);
+});
+
+test("a lost connection while the payment is confirmed does not say it failed", async ({ page }) => {
+  const { reference, email, total } = await addApprovedBooking(page);
+  await openOwnBooking(page, `/book/pay/${reference}`, email);
+  await page.getByRole("radio", { name: new RegExp(`^${b.payment.plans.full.label}`) }).check();
+  await page.getByLabel(b.payment.terms).check();
+  let calls = 0;
+  await page.route("**/api/payments/sessions/**", (route) => (++calls <= 2 ? route.abort() : route.continue()));
+  await page.getByRole("button", { name: b.payment.pay(formatCurrency(total)) }).click();
+  // Back on the pay page before the payment is recorded.
+  await page.waitForURL(/mock-checkout/);
+  await page.goto(new URL(page.url()).searchParams.get("success")!);
+  await expect(page.getByText(b.payment.returning.checkingTitle)).toBeVisible();
+  await expect.poll(() => calls, { timeout: 15_000 }).toBeGreaterThan(2);
+  await expect(page.getByText(b.payment.returning.failedTitle)).toHaveCount(0);
+  await expect(page.getByText(b.payment.returning.checkingTitle)).toBeVisible();
+});

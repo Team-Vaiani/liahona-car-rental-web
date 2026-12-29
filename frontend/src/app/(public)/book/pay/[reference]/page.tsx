@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { getSiteContent } from "@/api/site-content-cache";
 import { content } from "@/content";
 import { PayBooking } from "@/features/booking/components/pay-booking";
+import { contactPhone } from "@/lib/site-content";
 
 export const metadata: Metadata = { title: content.booking.pay.title };
 
@@ -17,5 +19,8 @@ export default async function PayPage({
 }) {
   const { reference } = await params;
   const { session, cancelled } = await searchParams;
-  return <PayBooking reference={reference} returned={{ session: session ?? null, cancelled: cancelled === "1" }} />;
+  const phone = contactPhone(await getSiteContent());
+  return (
+    <PayBooking reference={reference} returned={{ session: session ?? null, cancelled: cancelled === "1" }} phone={phone} />
+  );
 }

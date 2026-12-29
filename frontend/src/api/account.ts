@@ -1,5 +1,5 @@
 import type { AccountProfile } from "@/types";
-import { ApiError } from "./client";
+import { ApiError, isWrongPassword } from "./client";
 import { db } from "./supabase";
 
 /**
@@ -80,6 +80,7 @@ export async function loginWithPassword(email: string, password: string): Promis
   if (error?.code === "email_not_confirmed") {
     throw new ApiError("Confirm your email first", 403, "confirm_email");
   }
+  if (!isWrongPassword(error)) throw new ApiError("Could not sign in", 503, "unknown");
   if (error || !data.user) throw new ApiError("Wrong email or password", 401, "invalid_credentials");
   return loadProfile(data.user.id, data.user.email ?? normalize(email));
 }

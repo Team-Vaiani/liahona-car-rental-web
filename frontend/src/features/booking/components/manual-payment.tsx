@@ -1,13 +1,14 @@
 import { FormField, Input, Price } from "@/components/ui";
 import { content } from "@/content";
 import { formatCurrency } from "@/lib/currency";
-import type { PaymentOption } from "@/types";
+import type { PaymentOption, UploadedDocument } from "@/types";
+import { DocumentUpload } from "./document-upload";
 
 const t = content.booking.payment.manual;
 
 /**
  * Paying by hand with the company's own QR code (set on the admin Payment options page): the code to
- * scan, the amount, the company's instructions, and a box for the receipt's reference number. Staff
+ * scan, the amount, the company's instructions, the screenshot of the payment, and its reference number. Staff
  * confirm the booking once they see the money arrive.
  */
 export function ManualPayment({
@@ -16,6 +17,9 @@ export function ManualPayment({
   reference,
   receiptReference,
   onReceiptReferenceChange,
+  proof,
+  onProofChange,
+  proofError,
   disabled,
 }: {
   option: PaymentOption;
@@ -23,6 +27,10 @@ export function ManualPayment({
   reference: string;
   receiptReference: string;
   onReceiptReferenceChange: (value: string) => void;
+  /** The screenshot of the payment. */
+  proof: UploadedDocument | null;
+  onProofChange: (value: UploadedDocument | null) => void;
+  proofError?: string;
   disabled: boolean;
 }) {
   const wallet = content.enums.paymentMethod[option.method];
@@ -53,6 +61,8 @@ export function ManualPayment({
           </ol>
         </div>
       </div>
+
+      <DocumentUpload label={t.proofLabel} hint={t.proofHint} value={proof} onChange={onProofChange} error={proofError} />
 
       <FormField label={t.receiptLabel} hint={t.receiptHint}>
         <Input

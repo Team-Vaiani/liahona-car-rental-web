@@ -20,6 +20,12 @@ export function useTaskMutations() {
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
+  /** For the actions without a form to show the error in. */
+  const onError = () => {
+    refresh();
+    toast({ title: content.admin.common.saveError, variant: "danger" });
+  };
+
   return {
     create: useMutation({
       mutationFn: (input: TaskInput) => createTask(input),
@@ -41,6 +47,7 @@ export function useTaskMutations() {
         refresh();
         toast({ title: done ? t.doneToast : t.reopenedToast, variant: "success" });
       },
+      onError,
     }),
     remove: useMutation({
       mutationFn: (id: string) => deleteTask(id),
@@ -48,6 +55,7 @@ export function useTaskMutations() {
         refresh();
         toast({ title: t.deleted, variant: "success" });
       },
+      onError,
     }),
   };
 }

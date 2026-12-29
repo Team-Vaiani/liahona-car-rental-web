@@ -205,17 +205,19 @@ export function BookingSummary({
                           className={cn("shrink-0 justify-items-end text-right", totalChange)}
                         />
                       </div>
-                      <div className="flex items-start justify-between gap-4">
-                        <p>{t.balance}</p>
-                        <Price
-                          key={data.downPayment.balance}
-                          amount={data.downPayment.balance}
-                          size="sm"
-                          tone="plain"
-                          exact
-                          className={cn("shrink-0 justify-items-end text-right", totalChange)}
-                        />
-                      </div>
+                      {data.downPayment.balance > 0 && (
+                        <div className="flex items-start justify-between gap-4">
+                          <p>{t.balance}</p>
+                          <Price
+                            key={data.downPayment.balance}
+                            amount={data.downPayment.balance}
+                            size="sm"
+                            tone="plain"
+                            exact
+                            className={cn("shrink-0 justify-items-end text-right", totalChange)}
+                          />
+                        </div>
+                      )}
                     </div>
                   )}
                   {!!data.stillDue && (

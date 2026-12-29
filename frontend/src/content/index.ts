@@ -307,7 +307,7 @@ export const content = {
       steps: [
         { title: "Tell Us Where and When", body: "Pin the place and set your dates. We bring the vehicle to you and fetch it after." },
         { title: "Choose Your Vehicle", body: "Cars, vans and motorcycles. Drive yourself, or book a car or van with a driver." },
-        { title: "Upload and Pay", body: "Driving yourself? Upload your ID, proof of billing and driver's license. Then pay online." },
+        { title: "Upload and Pay", body: "Driving yourself? Upload your ID, proof of billing and driver's license. Then pay a down payment or the full price." },
         { title: "Get Confirmed", body: "We check your booking, usually within a few hours, and email you. Full refund if we cannot accept the booking." },
       ],
     },
@@ -887,6 +887,18 @@ export const content = {
       /** Paid on PayMongo's page. */
       gatewayNotice:
         "You pay on PayMongo's secure payment page with a card, GCash or Maya, then come back here. Card details are typed there, never on this website.",
+      /** While online payments are off (src/lib/site.ts): our QR codes if there are any, or else how to reach us. */
+      offline: {
+        description: "Contact us to arrange your payment. Our team checks your documents once your booking is paid.",
+        descriptionNoDocuments: "Contact us to arrange your payment. Our team checks your booking once it is paid.",
+        contactTitle: "Contact Us to Pay",
+        contactBody: (reference: string) =>
+          `We do not take payments on the website yet. Call, text or email us with your booking reference ${reference}, and we will tell you how to pay.`,
+        qrTitle: "Pay by QR Code",
+        qrDescription:
+          "Scan our QR code, send the amount below, and upload a screenshot of your payment. Our team checks it and emails you once your booking is confirmed.",
+        qrSubmit: "Send Payment Screenshot",
+      },
       /** The demo stand-in for PayMongo's page (src/app/(public)/book/pay/[reference]/mock-checkout). */
       mockCheckout: {
         title: "Demo Payment Page",
@@ -930,8 +942,11 @@ export const content = {
         steps: (method: string, amount: string, reference: string) => [
           `Open the ${method} app and scan this QR code. On a phone, save the picture and upload it in the app instead.`,
           `Send exactly ${amount}. If the app lets you add a message, write your booking reference ${reference}.`,
-          "Come back to this page and submit your payment for approval.",
+          "Take a screenshot of the payment in the app, and upload it below.",
         ],
+        proofLabel: "Screenshot of Your Payment",
+        proofHint: "It must show the amount, the date and the reference number.",
+        proofRequired: "Please upload a screenshot of your payment.",
         receiptLabel: "Reference Number from Your Receipt (optional)",
         receiptHint: "Helps us find your payment faster.",
         notice:
@@ -944,6 +959,25 @@ export const content = {
       terms: TERMS_LEAD + TERMS_LINK,
       termsError: "Please accept the terms to continue.",
       processing: "Opening the payment page…",
+      /** After paying by QR code: the customer may already have sent the money. */
+      qrErrors: {
+        not_payable: {
+          title: "This Booking Cannot Be Paid Now",
+          body: "It may already be paid or cancelled. If you already sent the money, do not send it again. Please contact us with your booking reference.",
+        },
+        payment_overdue: {
+          title: "The Payment Deadline Has Passed",
+          body: "If you already sent the money, please contact us with your booking reference. If not, please do not send it now.",
+        },
+        method_unavailable: {
+          title: "This Payment Option Is No Longer Offered",
+          body: "If you already sent the money, please contact us with your booking reference. If not, reload the page and choose again.",
+        },
+        unknown: {
+          title: "We Could Not Save Your Payment",
+          body: "If you already sent the money, do not send it again. Press the button once more, or contact us with your booking reference.",
+        },
+      },
       errors: {
         not_payable: {
           title: "This Booking Cannot Be Paid Now",
@@ -996,6 +1030,11 @@ export const content = {
           "If we cannot accept your booking, we refund your payment in full.",
           "The price you see now is locked, even if our rates change while you wait.",
         ],
+      },
+      /** While online payments are off: the first step, and the button. */
+      offline: {
+        firstStep: `We show you how to pay a ${DOWN_PAYMENT_RATE * 100}% down payment, with the rest at pick-up, or the full price. Unpaid requests are cancelled after ${PAYMENT_DEADLINE_HOURS} hours.`,
+        send: "Send Booking Request",
       },
       send: "Continue to payment",
       errors: {
@@ -1352,7 +1391,7 @@ export const content = {
       preheader: "A customer says they paid by QR code. Check it arrived, then mark the booking as paid.",
       heading: "A Customer Says They Paid",
       intro: (name: string, amount: string, method: string) =>
-        `${name} says they sent ${amount} with ${method}. Check that the money arrived, then open the booking and click "Mark as paid in full".`,
+        `${name} says they sent ${amount} with ${method}. Check that the money arrived, then open the booking and mark the payment as received.`,
       referenceTitle: "Reference Number from Their Receipt",
       button: "Open Booking",
     },
@@ -1872,6 +1911,7 @@ export const content = {
         noNotes: "No notes.",
         markPaid: "Mark payment as received",
         paymentReceived: "Payment marked as received",
+        balanceChanged: "This balance has changed or is no longer due. Check the booking again.",
         /** Confirming a booking that waits for payment, once the money has arrived (e.g. paid by QR code). */
         markPaidInFull: {
           button: "Mark as Paid in Full",
@@ -1888,6 +1928,17 @@ export const content = {
             `The customer chose the down payment and says they paid it with ${method}. Check that the money arrived, then mark it as received.`,
           downPaymentButton: "Mark down payment received",
           downPaymentTitle: "Mark the Down Payment as Received?",
+          /** The money the customer says they sent is not there. */
+          proof: "Payment screenshot",
+          viewProof: "View the payment screenshot",
+          notReceivedButton: "Payment not received",
+          notReceivedTitle: "Payment Not Received?",
+          notReceivedDescription: (deadline: string) =>
+            `Only do this after checking your account. The booking goes back to waiting for payment, and the customer can pay again until ${deadline}. We do not email them, so please contact them.`,
+          notReceivedOverdue:
+            "Only do this after checking your account. The payment deadline has passed, so the booking is then cancelled as unpaid. If the customer still wants to pay, contact them first.",
+          notReceivedConfirm: "Not received",
+          notReceivedDone: "The booking is waiting for payment again",
           downPaymentDescription: (downPayment: string, balance: string) =>
             `Only do this once the ${downPayment} down payment has reached your account. The customer pays the ${balance} balance at pick-up.`,
           downPaymentConfirm: "Mark received",
@@ -1958,6 +2009,9 @@ export const content = {
           byHandOption: "I will refund the customer myself (record the refund without PayMongo)",
           failed: (message: string) => `PayMongo did not refund it: ${message}`,
           failedHint: "Nothing was changed. Try again, or refund the customer yourself and tick the box above.",
+          uncertain: "We could not confirm this refund",
+          uncertainHint:
+            "The money may already have been sent back. Reload this page first. If the booking has not changed, try again: PayMongo does not send the same refund twice. Do not refund it by hand before checking the PayMongo dashboard.",
           keep: "Keep booking",
           done: "Booking cancelled",
         },
@@ -2069,8 +2123,6 @@ export const content = {
         noDocuments
           ? `Booking ${reference} approved.`
           : `Documents for booking ${reference} ${decision === "verified" ? "approved" : "rejected"}.`,
-      paymentNote: (reference: string, amount: string, method: string) =>
-        `Payment of ${amount} (${method}) for booking ${reference} marked as received.`,
     },
     /** Admin → Website editor (src/features/website). */
     website: {
@@ -2539,6 +2591,20 @@ export const content = {
         "If PayMongo's page does not work for them, customers can pay by scanning one of your QR codes below instead, and submit the payment for approval.",
         "Check that the money arrived, then open the booking and mark it as paid.",
       ],
+      /** The words above and below while online payments are off (src/lib/site.ts): the QR codes are how customers pay. */
+      offline: {
+        description: "Choose the payment options customers see, and upload the QR codes they pay you by.",
+        howSteps: [
+          `Customers choose to pay a ${DOWN_PAYMENT_RATE * 100}% down payment now and the rest at pick-up, or to pay in full.`,
+          "They scan one of your QR codes below, send the money, and upload a screenshot of the payment.",
+          "Open the booking to see the screenshot, check that the money arrived in your account, then mark the payment as received.",
+          "With no QR code uploaded, customers are asked to call, text or email you to pay.",
+        ],
+        qrTitle: "Your QR Codes",
+        qrDescription: "Customers scan the code, pay, and send a screenshot. You confirm the booking once the money arrives.",
+        qrEnabledHint: "Customers can pay by it once a QR code is uploaded.",
+        withCode: (method: string) => `Customers can scan this code and pay with ${method}.`,
+      },
       plansTitle: "Payment Choices",
       qrTitle: "QR Codes for Paying by Hand",
       qrDescription:

@@ -268,6 +268,8 @@ export interface Payment {
    * number a customer gave for a payment by the company's QR code.
    */
   providerRef: string | null;
+  /** Staff only: a short-lived link to the customer's screenshot of a payment by QR code; null without one. */
+  proofUrl?: string | null;
   /** Taken online through a payment gateway ("paymongo", or "mock" for demos); null when paid by hand. */
   gateway?: "paymongo" | "mock" | null;
   /** Money sent back to the customer (status "refunded"): how much, and the gateway's refund id (null = by hand). */

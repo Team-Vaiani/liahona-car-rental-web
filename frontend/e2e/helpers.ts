@@ -54,6 +54,16 @@ export async function addApprovedBooking(
   return { reference, email, total: confirmed.total };
 }
 
+/** Uploads the screenshot of a payment by QR code on the pay page. */
+export async function uploadPaymentProof(page: Page): Promise<void> {
+  await page.getByLabel(content.booking.payment.manual.proofLabel, { exact: true }).setInputFiles({
+    name: "gcash-receipt.png",
+    mimeType: "image/png",
+    buffer: SAMPLE_PHOTO_BUFFER,
+  });
+  await expect(page.getByText("gcash-receipt.png")).toBeVisible();
+}
+
 /** Opens the emailed pay (or new-photos) link and gets past the email check. */
 export async function openOwnBooking(page: Page, path: string, email: string): Promise<void> {
   await visit(page, path);

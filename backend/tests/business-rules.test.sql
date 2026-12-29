@@ -223,6 +223,16 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c
 set role authenticated;
 select t.ok(not is_staff(), 'customer is not staff');
 select t.ok((select count(*) from bookings) = 3 and (select count(*) from payments) = 1, 'customer sees own bookings and payment');
+reset role;
+create temp table listed as select v.id, v.status from vehicles v;
+update vehicles set status = 'inactive';
+set role authenticated;
+select t.ok((select count(*) from vehicles) = (select count(distinct vehicle_id) from bookings) and not exists (
+  select 1 from bookings b where b.vehicle_id is not null and not exists (select 1 from vehicles v where v.id = b.vehicle_id)
+), 'customer sees the vehicles they booked, also when no longer listed');
+reset role;
+update vehicles v set status = l.status from listed l where l.id = v.id;
+set role authenticated;
 select t.ok((select count(*) from booking_documents) = 0 and (select count(*) from leads) = 0, 'customer sees no documents or leads');
 select t.ok((select count(*) from customers) = 1 and (select email from customers) = 'ana@example.com', 'customer sees only their own customer record');
 update profiles set phone = '123';
@@ -397,7 +407,9 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a
 set role authenticated;
 select t.ok(mark_booking_paid((select v from t.ids where k='b6id')::uuid) -> 'booking' ->> 'status' = 'confirmed', 'staff mark a reported payment paid, even after the deadline');
 select t.expect_error(format($$select mark_booking_paid(%L)$$, (select v from t.ids where k='b6id')), 'not_payable');
-select t.expect_error(format($$select mark_booking_paid(%L, 'card', true)$$, (select v from t.ids where k='b8id')), 'invalid_input');
+select t.expect_error(format($$select mark_booking_paid(%L, null, true)$$, (select v from t.ids where k='b8id')), 'invalid_input');
+select t.expect_error(format($$select payment_not_received(%L)$$, (select v from t.ids where k='b8id')), 'not_payable');
+select t.expect_error(format($$select payment_not_received(%L)$$, (select v from t.ids where k='b6id')), 'not_payable');
 select t.expect_error(format($$select mark_booking_paid(%L)$$, (select v from t.ids where k='b8id')), 'invalid_input');
 select t.expect_error(format($$select mark_booking_paid(%L, 'pay_at_pickup')$$, (select v from t.ids where k='b8id')), 'invalid_input');
 select mark_booking_paid((select v from t.ids where k='b8id')::uuid, 'card');
@@ -410,6 +422,41 @@ select t.ok((select method::text || amount || status from payments where booking
 select t.ok((select status::text || down_payment_amount from payments where booking_id = (select v from t.ids where k='b7id')::uuid) = 'pending360'
   and (select status::text from bookings where id = (select v from t.ids where k='b7id')::uuid) = 'confirmed', 'down payment received: balance due at pick-up');
 select t.ok((select count(*) from activities where author_id = '00000000-0000-0000-0000-00000000000a' and body like '%marked as paid in full%') = 2, 'marking paid is logged with its author');
+
+-- the money did not arrive: the booking waits for payment again; a down payment nobody reported can be recorded
+reset role;
+create temp table nr as select b.id, p.id as payment_id from bookings b join payments p on p.booking_id = b.id where b.id = (select v from t.ids where k='b8id')::uuid;
+grant select on nr to authenticated, service_role;
+delete from payments where id = (select payment_id from nr);
+alter table bookings disable trigger user;
+update bookings set status = 'approved' where id = (select id from nr);
+alter table bookings enable trigger user;
+grant usage on schema t to service_role;
+set role service_role;
+select t.expect_error(format($$select report_manual_payment(%L, 'gcash', null, '777', 'payments/x/none.jpg')$$, id), 'invalid_input') from nr;
+reset role;
+insert into storage.objects (bucket_id, name) values ('booking-documents', 'payments/x/proof.jpg');
+select report_manual_payment((select id from nr), 'gcash', null, '777', 'payments/x/proof.jpg');
+select t.ok((select p.proof_path from payments p join nr on nr.id = p.booking_id) = 'payments/x/proof.jpg', 'the screenshot is kept with the payment');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+set role authenticated;
+select t.expect_error(format('select payment_not_received(%L)', id), 'forbidden') from nr;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+set role authenticated;
+select t.ok(payment_not_received(id) = 'payments/x/proof.jpg', 'the screenshot of a payment that did not arrive is handed back for removal') from nr;
+select t.ok(not exists (select 1 from payments p join nr on nr.id = p.booking_id) and (select b.status = 'approved' from bookings b join nr using (id)),
+  'a payment that did not arrive is removed, and the booking waits for payment');
+select t.ok(exists (select 1 from activities where body like '%(gcash, reference 777) was not received%'), 'what the customer reported stays in the log');
+select t.expect_error(format('select payment_not_received(%L)', id), 'not_payable') from nr;
+select mark_booking_paid(id, 'maya', true) from nr;
+select t.ok((select p.method::text || p.amount || p.status || p.down_payment_method || p.down_payment_amount || b.status from payments p join bookings b on b.id = p.booking_id join nr on nr.id = b.id)
+  = 'pay_at_pickup1800pendingmaya360confirmed', 'staff record a down payment the customer did not report');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+select t.expect_error(format('select payment_not_received(%L)', gen_random_uuid()), 'permission denied');
+reset role;
 
 -- delivery and collection fees by area (PostGIS)
 set role anon;
@@ -471,7 +518,7 @@ select t.ok(t.events((select v from t.ids where k='b1')) = 'documents_rejected,s
 select t.ok((select payload ->> 'reason' from email_outbox where event = 'documents_rejected' limit 1) = 'Blurry ID', 'the rejection reason goes with the email');
 select t.ok(t.events((select v from t.ids where k='b2')) = 'booking_cancelled,staff_booking_cancelled', 'a customer cancelling tells them and the team (an unpaid request sent nothing before)');
 select t.ok((select payload ->> 'by' from email_outbox o join bookings b on b.id = o.booking_id where b.reference = (select v from t.ids where k='b3') and o.event = 'booking_cancelled') = 'system', 'an overdue booking is cancelled by the system');
-select t.ok((select count(*) from email_outbox where event = 'staff_payment_reported') = 2, 'a customer saying they paid by QR code tells the team');
+select t.ok((select count(*) from email_outbox where event = 'staff_payment_reported') = 3, 'a customer saying they paid by QR code tells the team');
 select t.ok((select string_agg(event, ',' order by event) from email_outbox where lead_id is not null) = 'message_received,staff_new_message', 'the contact form tells the team and the visitor');
 select t.ok((select count(*) from email_outbox o join bookings b on b.id = o.booking_id where b.pickup_location = 'Office') = 0, 'bookings staff enter by hand send nothing');
 
@@ -847,6 +894,19 @@ select t.ok((select p.amount = b.total and p.down_payment_amount = b.total and b
 reset role;
 select t.ok(not exists (select 1 from email_outbox where event = 'balance_received'), 'no email about a balance nobody paid');
 set role authenticated;
+
+-- a down payment that covered a shorter rental leaves a balance again once the rental is longer
+select change_booking(id, vehicle_id, pickup_date, pickup_time, pickup_date + 10, pickup_time, 0, '') from t.tb where n = 'shrink';
+select t.ok((select p.amount = b.total and p.status = 'pending' from t.tb b join payments p on p.booking_id = b.id where n = 'shrink'), 'a longer rental has a balance again');
+select t.expect_error(format($$update bookings set status = 'active' where id = %L$$, id), 'balance_due') from t.tb where n = 'shrink';
+select t.expect_error(format($$select change_booking(%L, %L, %L, '09:00', '9999-01-01', '09:00', 0)$$, id, vehicle_id, pickup_date), 'invalid_input') from t.tb where n = 'shrink';
+
+-- the balance is received once, for the amount staff saw, and never on a cancelled booking
+create temp table bal as select b.id, p.amount - p.down_payment_amount as amount from t.tb b join payments p on p.booking_id = b.id where n = 'shrink';
+select t.expect_error(format('select receive_balance(%L, %s)', id, amount - 1), 'not_payable') from bal;
+select receive_balance(id, amount) from bal;
+select t.ok((select p.status = 'paid' and p.amount = b.total from t.tb b join payments p on p.booking_id = b.id where n = 'shrink'), 'the balance is received');
+select t.expect_error(format('select receive_balance(%L, %s)', id, amount), 'not_payable') from bal;
 select t.expect_error($$insert into booking_changes (booking_id, old_pickup, new_pickup, old_return, new_return, old_days, new_days) values (gen_random_uuid(), now(), now(), now(), now(), 1, 1)$$, 'permission denied');
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
@@ -858,6 +918,7 @@ reset role;
 set role anon;
 select t.expect_error(format($$select receive_extra_payment(%L, 1)$$, gen_random_uuid()), 'permission denied');
 select t.expect_error(format($$select refund_difference(%L, 1)$$, gen_random_uuid()), 'permission denied');
+select t.expect_error(format($$select receive_balance(%L, 1)$$, gen_random_uuid()), 'permission denied');
 reset role;
 
 \echo ALL TESTS PASSED

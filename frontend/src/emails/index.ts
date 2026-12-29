@@ -1,6 +1,7 @@
 import type { BookingDetails } from "@/api/bookings";
 import { content } from "@/content";
 import { paymentDeadline } from "@/lib/booking-status";
+import { balanceDue } from "@/lib/pricing";
 import type { EmailBooking } from "./templates";
 
 export * from "./templates";
@@ -27,6 +28,7 @@ export function toEmailBooking({ booking, vehicle, customer, payment }: BookingD
       : { location: booking.returnLocation, date: booking.returnDate ?? booking.pickupDate, time: booking.returnTime ?? booking.pickupTime },
     total: booking.total,
     downPayment: payment?.downPayment?.amount ?? null,
+    balance: balanceDue(booking, payment),
     paymentDeadline: paymentDeadline(booking),
     rejectionReason: booking.rejectionReason ?? null,
     deliveryFee: booking.deliveryFee,
