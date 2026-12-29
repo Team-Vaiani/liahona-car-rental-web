@@ -9,6 +9,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Checkbox,
   DatePicker,
   FormField,
   Input,
@@ -42,6 +43,7 @@ export function ChangeBooking({ details, onClose }: { details: BookingDetails; o
   const [returnTime, setReturnTime] = useState(booking.returnTime ?? "");
   const [chargeText, setChargeText] = useState("0");
   const [note, setNote] = useState("");
+  const [keepRateChosen, setKeepRate] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const vehicles = useVehicleList();
   const { change } = useBookingMutations();
@@ -57,14 +59,17 @@ export function ChangeBooking({ details, onClose }: { details: BookingDetails; o
   const validPeriod = toTimestamp(returnDate, returnTime) > toTimestamp(pickupDate, pickupTime);
   const chargeValid = /^\d{1,7}$/.test(chargeText.trim());
 
-  // The price follows the number of days at the booked rates (change_booking does the same).
+  // The price follows the vehicle and the number of days (change_booking does the same).
   const charge = chargeValid ? Number(chargeText) : 0;
   const days = countRentalDays(period);
-  const newTotal = booking.total + (booking.dailyRate + booking.driverRate) * (days - booking.days) + charge;
-  const paid = payment?.status === "paid" ? payment.amount : (payment?.downPayment?.amount ?? 0);
-  // Another vehicle keeps the booked rate, so staff see what it costs more and can add it as a charge.
   const vehicle = vehicles.data?.find((v) => v.id === vehicleId);
-  const vehicleExtra = !sameVehicle && vehicle && validPeriod ? (vehicle.pricePerDay - booking.dailyRate) * days : 0;
+  const ownRate = sameVehicle || !vehicle ? booking.dailyRate : vehicle.pricePerDay;
+  const dearer = ownRate > booking.dailyRate;
+  const keepRate = dearer && keepRateChosen;
+  const rate = keepRate ? booking.dailyRate : ownRate;
+  const newTotal =
+    booking.total + (rate + booking.driverRate) * days - booking.vehicleTotal - booking.driverTotal + charge;
+  const paid = payment?.status === "paid" ? payment.amount : (payment?.downPayment?.amount ?? 0);
 
   const choices = (vehicles.data ?? []).filter(
     (v) => v.id === booking.vehicleId || (v.status === "available" && (!booking.withDriver || offersDriver(v.category))),
@@ -76,7 +81,7 @@ export function ChangeBooking({ details, onClose }: { details: BookingDetails; o
       return;
     }
     change.mutate(
-      { id: booking.id, vehicleId, ...period, charge: Number(chargeText), note: note.trim() },
+      { id: booking.id, vehicleId, ...period, charge: Number(chargeText), note: note.trim(), keepRate },
       { onSuccess: onClose },
     );
   }
@@ -132,14 +137,21 @@ export function ChangeBooking({ details, onClose }: { details: BookingDetails; o
         {!unchanged && validPeriod && (
           <div role="status" className="flex flex-col gap-1 rounded-md bg-surface-muted p-3 text-sm">
             {days !== booking.days && <p>{t.days(booking.days, days)}</p>}
+            {rate !== booking.dailyRate && <p>{t.rate(formatCurrency(rate), formatCurrency(booking.dailyRate))}</p>}
             <p className="font-medium">
               {newTotal === booking.total
                 ? t.sameTotal(formatCurrency(newTotal))
                 : t.newTotal(formatCurrency(newTotal), formatCurrency(booking.total))}
             </p>
             {paid > newTotal && <p>{t.toRefund(formatCurrency(paid - newTotal))}</p>}
-            {vehicleExtra > 0 && <p>{t.vehicleSuggestion(formatCurrency(vehicleExtra))}</p>}
           </div>
+        )}
+        {dearer && (
+          <Checkbox
+            label={t.keepRate(formatCurrency(booking.dailyRate))}
+            checked={keepRateChosen}
+            onChange={(e) => setKeepRate(e.target.checked)}
+          />
         )}
         <FormField label={t.charge} hint={t.chargeHint} error={showErrors && !chargeValid ? t.chargeInvalid : undefined}>
           <Input inputMode="numeric" value={chargeText} onChange={(e) => setChargeText(e.target.value)} />
@@ -174,13 +186,14 @@ export function BookingChanges({ bookingId }: { bookingId: string }) {
               <p className="text-sm text-muted">{formatDateTime(item.createdAt)}</p>
               <p className="font-medium">{t.period(when(item.newPickup), when(item.newReturn))}</p>
               {item.vehicleChanged && <p>{t.newVehicle}</p>}
-              {item.oldDays !== item.newDays && (
+              {item.oldDays !== item.newDays && <p className="text-sm">{t.days(item.oldDays, item.newDays)}</p>}
+              {item.priceChange !== 0 && (
                 <p className="text-sm">
-                  {t.daysLine(item.oldDays, item.newDays, `${item.daysCharge < 0 ? "−" : "+"}${formatCurrency(Math.abs(item.daysCharge))}`)}
+                  {t.priceLine(`${item.priceChange < 0 ? "−" : "+"}${formatCurrency(Math.abs(item.priceChange))}`)}
                 </p>
               )}
               {item.charge > 0 && <p className="text-sm">{t.chargeLine(formatCurrency(item.charge))}</p>}
-              {item.oldDays === item.newDays && item.charge === 0 && <p className="text-sm">{t.samePrice}</p>}
+              {item.priceChange === 0 && item.charge === 0 && <p className="text-sm">{t.samePrice}</p>}
               {item.note && <p className="text-sm whitespace-pre-wrap text-muted">{item.note}</p>}
             </li>
           ))}

@@ -278,9 +278,11 @@ export interface ChangeBookingInput {
   pickupTime: string;
   returnDate: string;
   returnTime: string;
-  /** Another charge agreed with the customer (0 for none). The price follows the number of days by itself. */
+  /** Another charge agreed with the customer (0 for none). The price follows the vehicle and the number of days by itself. */
   charge: number;
   note: string;
+  /** Another vehicle at the booked daily rate instead of its own. */
+  keepRate: boolean;
 }
 
 /** Changes a confirmed booking's dates or vehicle, or extends a rental under way (change_booking). */
@@ -295,6 +297,7 @@ export async function changeBooking(input: ChangeBookingInput): Promise<void> {
       return_time: input.returnTime,
       charge: input.charge,
       note: input.note,
+      keep_rate: input.keepRate,
     }),
   );
 }

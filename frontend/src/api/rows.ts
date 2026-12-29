@@ -325,7 +325,7 @@ export interface BookingChangeRow {
   charge: number;
   old_days: number;
   new_days: number;
-  days_charge: number;
+  price_change: number;
   note: string;
   created_at: string;
 }
@@ -338,7 +338,7 @@ export const toBookingChange = (row: BookingChangeRow): BookingChange => ({
   charge: row.charge,
   oldDays: row.old_days,
   newDays: row.new_days,
-  daysCharge: row.days_charge,
+  priceChange: row.price_change,
   note: row.note,
   createdAt: row.created_at,
 });

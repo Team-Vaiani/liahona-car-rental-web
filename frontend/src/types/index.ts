@@ -245,8 +245,8 @@ export interface BookingChange {
   newReturn: string;
   oldDays: number;
   newDays: number;
-  /** What the number of days changed in the price: negative when there are fewer. */
-  daysCharge: number;
+  /** What the vehicle and the number of days changed in the price: negative when it got cheaper. */
+  priceChange: number;
   /** Anything else staff agreed with the customer. */
   charge: number;
   note: string;

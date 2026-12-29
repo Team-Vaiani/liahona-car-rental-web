@@ -94,7 +94,7 @@ test("3.1 and 4.4: a change joins the balance, which is paid before the vehicle 
   await status.getByRole("button", { name: d.change.button }).click();
   await dialog.getByRole("button", { name: d.change.save }).click();
   await expect(dialog.getByText(d.change.unchanged)).toBeVisible();
-  await dialog.getByLabel(d.change.vehicle).selectOption({ label: "Toyota Fortuner" });
+  await dialog.getByLabel(d.change.vehicle, { exact: true }).selectOption({ label: "Toyota Fortuner" });
   await dialog.getByLabel(d.change.charge).fill("2500");
   await expectNoA11yViolations(page);
   await dialog.getByRole("button", { name: d.change.save }).click();
@@ -148,6 +148,31 @@ test("a shorter rental costs less, and what was paid above it goes back", async 
   await expect(status).not.toContainText(d.overpaid(back));
   await expect(status.getByText(content.enums.bookingStatus.confirmed, { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: d.payment, exact: true })).toContainText(formatCurrency(newTotal));
+});
+
+test("another car comes at its own rate: a dearer one can keep the booked rate, a cheaper one costs less", async ({ page }) => {
+  const { total, status, dialog } = await openConfirmed(page, "full");
+  await status.getByRole("button", { name: d.change.button }).click();
+  // The van is ₱4,500 a day, the booked SUV ₱4,000.
+  await dialog.getByLabel(d.change.vehicle, { exact: true }).selectOption({ label: "Toyota HiAce Grandia" });
+  await expect(dialog).toContainText(d.change.newTotal(formatCurrency(total + 1500), formatCurrency(total)));
+  const keep = dialog.getByRole("checkbox", { name: d.change.keepRate(formatCurrency(4000)) });
+  await keep.check();
+  await expect(dialog).toContainText(d.change.sameTotal(formatCurrency(total)));
+  await expectNoA11yViolations(page);
+
+  // The sedan is ₱1,800 a day.
+  await dialog.getByLabel(d.change.vehicle, { exact: true }).selectOption({ label: "Toyota Vios" });
+  await expect(keep).toHaveCount(0);
+  const back = formatCurrency(2200 * 3);
+  await expect(dialog).toContainText(d.change.newTotal(formatCurrency(total - 6600), formatCurrency(total)));
+  await expect(dialog).toContainText(d.change.toRefund(back));
+  await dialog.getByRole("button", { name: d.change.save }).click();
+  await expect(status).toContainText(d.overpaid(back));
+  await expect(page.getByRole("region", { name: b.summary.title })).toContainText(formatCurrency(total - 6600));
+  await status.getByRole("button", { name: d.difference.button }).click();
+  await dialog.getByRole("button", { name: d.difference.confirm }).click();
+  await expect(status).not.toContainText(d.overpaid(back));
 });
 
 test("3.2: a rental of exactly one month is arranged with the team", async ({ page }) => {

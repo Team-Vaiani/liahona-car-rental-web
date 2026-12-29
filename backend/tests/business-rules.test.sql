@@ -740,7 +740,7 @@ begin
 end $$;
 delete from request_log;
 insert into t.ids select 'T' || n, t.terms_booking(n, manila_today() + 5, manila_today() + 8, n <> 'down')
-  from unnest('{full,down,noshow,unpaid,change,extend,settled,nothing,cheaper,shrink}'::text[]) n;
+  from unnest('{full,down,noshow,unpaid,change,extend,settled,nothing,cheaper,shrink,swap}'::text[]) n;
 create view t.tb as select substr(i.k, 2) as n, b.* from t.ids i join bookings b on b.id::text = i.v where i.k like 'T%' and i.v ~ '^[0-9a-f]{8}-';
 select t.ok((select terms_accepted_at is not null from t.tb where n = 'full') and (select terms_accepted_at is null from t.tb where n = 'down'), '22: when the customer agreed to the terms is kept');
 
@@ -748,7 +748,7 @@ select t.ok((select terms_accepted_at is not null from t.tb where n = 'full') an
 select t.expect_error(format('select t.terms_booking(%L, %L, %L)', 'month', manila_today() + 5, (manila_today() + 5 + interval '1 month')::date), 'long_term');
 select t.ok(t.terms_booking('almost', manila_today() + 5, (manila_today() + 5 + interval '1 month')::date - 1) is not null, '3.2: a day less than a month is a short-term rental');
 
-select record_booking_payment(id, 'gcash', 'pay_' || n) from t.tb where n in ('full', 'extend', 'cheaper');
+select record_booking_payment(id, 'gcash', 'pay_' || n) from t.tb where n in ('full', 'extend', 'cheaper', 'swap');
 select record_booking_payment(id, 'pay_at_pickup', 'pay_' || n, 'gcash') from t.tb where n in ('down', 'noshow', 'unpaid', 'change', 'settled', 'shrink');
 update payments set gateway = 'paymongo' where booking_id in (select id from t.tb);
 insert into payments (booking_id, method, amount, status) select id, 'pay_at_pickup', total, 'pending' from t.tb where n = 'nothing';
@@ -794,10 +794,18 @@ select t.ok((select refunded_amount from payments where booking_id = (select id 
 create temp table before as select * from t.tb;
 select t.expect_error(format($$update bookings set return_date = return_date + 1 where id = %L$$, (select id from t.tb where n = 'change')), 'invalid_transition');
 select t.expect_error(format($$update bookings set extra_charges = 5, total = total + 5 where id = %L$$, (select id from t.tb where n = 'change')), 'invalid_transition');
-select change_booking(id, (select id from vehicles where slug = 'toyota-fortuner'), pickup_date + 1, '09:00', return_date + 2, '09:00', 2000, 'Bigger car') from t.tb where n = 'change';
+select change_booking(id, (select id from vehicles where slug = 'toyota-fortuner'), pickup_date + 1, '09:00', return_date + 2, '09:00', 2000, 'Bigger car', true) from t.tb where n = 'change';
 select t.ok((select b.days = o.days + 1 and b.daily_rate = o.daily_rate and b.total = o.total + 2000 + o.daily_rate + o.driver_rate and p.amount = b.total and p.status = 'pending'
   and b.pickup_date = o.pickup_date + 1 and v.slug = 'toyota-fortuner'
-  from t.tb b join before o on o.id = b.id join payments p on p.booking_id = b.id join vehicles v on v.id = b.vehicle_id where b.n = 'change'), '4.4: one day more and an agreed charge join the balance');
+  from t.tb b join before o on o.id = b.id join payments p on p.booking_id = b.id join vehicles v on v.id = b.vehicle_id where b.n = 'change'), '4.4: one day more and an agreed charge join the balance, at the booked rate');
+select change_booking(b.id, v.id, pickup_date, pickup_time, return_date, return_time, 0) from t.tb b, vehicles v where n = 'swap' and v.slug = 'toyota-fortuner';
+select t.ok((select b.daily_rate = v.price_per_day and b.total = o.total + (v.price_per_day - o.daily_rate) * b.days and p.amount = o.total
+  from t.tb b join before o on o.id = b.id join payments p on p.booking_id = b.id join vehicles v on v.id = b.vehicle_id where b.n = 'swap'), 'another vehicle comes at its own rate');
+select receive_extra_payment(b.id, b.total - p.amount) from t.tb b join payments p on p.booking_id = b.id where n = 'swap';
+select change_booking(b.id, o.vehicle_id, b.pickup_date, b.pickup_time, b.return_date, b.return_time, 0) from t.tb b join before o on o.id = b.id where b.n = 'swap';
+select t.ok((select b.total = o.total and b.daily_rate = o.daily_rate and booking_refund_quote(b.id, 'difference') ->> 'amount' = (p.amount - o.total)::text
+  and (select sum(price_change) = 0 from booking_changes c where c.booking_id = b.id)
+  from t.tb b join before o on o.id = b.id join payments p on p.booking_id = b.id where b.n = 'swap'), 'a cheaper vehicle lowers the price, and the difference goes back');
 select t.expect_error(format($$select change_booking(%L, %L, %L, '09:00', %L, '09:00', 0)$$, id, vehicle_id, pickup_date, return_date), 'invalid_input') from t.tb where n = 'change';
 select t.expect_error(format($$update bookings set return_date = return_date + 1 where id = %L$$, (select id from t.tb where n = 'change')), 'invalid_transition');
 

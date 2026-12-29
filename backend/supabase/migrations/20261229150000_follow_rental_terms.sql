@@ -4,8 +4,8 @@
 --                    and the down payment kept
 --   3.2              one month or longer: arranged with staff (security deposit, long-term agreement)
 --   4.3              a no-show: nothing is refunded, unless staff make an exception
---   4.4, 7.2, 7.3    staff change the dates or the vehicle, or extend a rental: the price follows the number
---                    of days, up or down, and staff can add another charge
+--   4.4, 7.2, 7.3    staff change the dates or the vehicle, or extend a rental: the price follows the
+--                    vehicle and the number of days, up or down, and staff can add another charge
 --   4.5              the company cancels: everything paid goes back
 --   22               when the customer agreed to the terms is kept
 
@@ -29,7 +29,7 @@ alter table public.bookings add constraint bookings_price_adds_up check (
 -- part of it back (null: all that was paid online).
 alter table public.payments add column online_left integer check (online_left >= 0);
 
--- Approved changes to a booking. The daily rates it was booked at stay; the price follows the number of days.
+-- Approved changes to a booking. The price follows the vehicle and the number of days.
 create table public.booking_changes (
   id uuid primary key default gen_random_uuid(),
   booking_id uuid not null references public.bookings (id) on delete cascade,
@@ -41,9 +41,9 @@ create table public.booking_changes (
   new_return timestamp not null,
   old_days integer not null,
   new_days integer not null,
-  -- From the number of days, at the booked daily rates: negative when there are fewer.
-  days_charge integer not null default 0,
-  -- Anything else staff agreed with the customer, such as a bigger vehicle.
+  -- From the vehicle's daily rate and the number of days: negative when the booking got cheaper.
+  price_change integer not null default 0,
+  -- Anything else staff agreed with the customer.
   charge integer not null default 0 check (charge >= 0),
   note text not null default '',
   author_id uuid references public.staff (id) on delete set null,
@@ -396,8 +396,9 @@ $$;
 -- ---------------------------------------------------------------------------
 
 -- A confirmed booking: its dates, times and vehicle. A rental under way: its return only. The price follows
--- the number of days at the booked daily rates, up or down; `charge` is anything else staff agreed with the
--- customer. A balance still due follows the new price. A booking already paid in full keeps what was paid, and
+-- the number of days, up or down, at the booked daily rates. Another vehicle comes at its own rate today,
+-- unless staff `keep_rate` (a better car at no extra cost, for example because the booked one broke down).
+-- `charge` is anything else staff agreed with the customer. A balance still due follows the new price. A booking already paid in full keeps what was paid, and
 -- the difference is received (receive_extra_payment) or refunded (refund_difference). Staff check the vehicle
 -- is free themselves.
 create function public.change_booking(
@@ -408,7 +409,8 @@ create function public.change_booking(
   return_date date,
   return_time time,
   charge integer,
-  note text default ''
+  note text default '',
+  keep_rate boolean default false
 )
 returns jsonb
 language plpgsql
@@ -425,7 +427,8 @@ declare
   v_new_return timestamp := change_booking.return_date + change_booking.return_time;
   v_charge integer := coalesce(change_booking.charge, 0);
   v_days integer;
-  v_days_charge integer;
+  v_rate integer;
+  v_price_change integer;
   v_total integer;
 begin
   if not public.staff_has('{manage_bookings}') then
@@ -466,8 +469,10 @@ begin
 
   select * into v_payment from public.payments p where p.booking_id = v_booking.id for update;
   v_days := public.rental_days(change_booking.pickup_date, change_booking.pickup_time, change_booking.return_date, change_booking.return_time);
-  v_days_charge := (v_booking.daily_rate + v_booking.driver_rate) * (v_days - v_booking.days);
-  v_total := v_booking.total + v_days_charge + v_charge;
+  v_rate := case when v_vehicle.id = v_booking.vehicle_id or coalesce(change_booking.keep_rate, false)
+    then v_booking.daily_rate else v_vehicle.price_per_day end;
+  v_price_change := (v_rate + v_booking.driver_rate) * v_days - v_booking.vehicle_total - v_booking.driver_total;
+  v_total := v_booking.total + v_price_change + v_charge;
   if v_payment.status = 'pending' then
     -- A down payment that covers the new price leaves no balance.
     update public.payments p
@@ -477,16 +482,16 @@ begin
   end if;
 
   insert into public.booking_changes (booking_id, old_vehicle_id, new_vehicle_id, old_pickup, new_pickup, old_return,
-    new_return, old_days, new_days, days_charge, charge, note, author_id)
+    new_return, old_days, new_days, price_change, charge, note, author_id)
   values (v_booking.id, v_booking.vehicle_id, v_vehicle.id, v_old_pickup, v_new_pickup, v_old_return, v_new_return,
-    v_booking.days, v_days, v_days_charge, v_charge, left(trim(coalesce(change_booking.note, '')), 2000), (select auth.uid()));
+    v_booking.days, v_days, v_price_change, v_charge, left(trim(coalesce(change_booking.note, '')), 2000), (select auth.uid()));
 
   perform set_config('app.booking_change', v_booking.id::text, true);
   update public.bookings b
   set vehicle_id = v_vehicle.id,
       pickup_date = change_booking.pickup_date, pickup_time = change_booking.pickup_time,
       return_date = change_booking.return_date, return_time = change_booking.return_time,
-      days = v_days, vehicle_total = b.daily_rate * v_days, driver_total = b.driver_rate * v_days,
+      days = v_days, daily_rate = v_rate, vehicle_total = v_rate * v_days, driver_total = b.driver_rate * v_days,
       extra_charges = b.extra_charges + v_charge, total = v_total
   where b.id = v_booking.id;
   perform set_config('app.booking_change', '', true);
@@ -563,11 +568,11 @@ $$;
 
 revoke execute on function public.booking_refund_quote(uuid, text), public.refund_booking(uuid, text, text, text),
   public.refund_no_show(uuid, integer, text, text),
-  public.change_booking(uuid, uuid, date, time, date, time, integer, text),
+  public.change_booking(uuid, uuid, date, time, date, time, integer, text, boolean),
   public.receive_extra_payment(uuid, integer), public.refund_difference(uuid, integer, text) from public, anon;
 grant execute on function public.booking_refund_quote(uuid, text), public.refund_booking(uuid, text, text, text),
   public.refund_no_show(uuid, integer, text, text),
-  public.change_booking(uuid, uuid, date, time, date, time, integer, text),
+  public.change_booking(uuid, uuid, date, time, date, time, integer, text, boolean),
   public.receive_extra_payment(uuid, integer), public.refund_difference(uuid, integer, text) to authenticated;
 
 -- ---------------------------------------------------------------------------
