@@ -30,11 +30,11 @@ import { BOOKING_TRANSITIONS, isPaymentOverdue, paymentDeadline } from "@/lib/bo
 import { ONLINE_PAYMENT_METHODS, type BookingStatus, type OnlinePaymentMethod } from "@/lib/constants";
 import { formatCurrency } from "@/lib/currency";
 import { formatDateTime } from "@/lib/dates";
-import { splitDownPayment } from "@/lib/pricing";
+import { amountOwed, splitDownPayment } from "@/lib/pricing";
 import { useBookingMutations } from "../hooks/use-booking-mutations";
 import { useBooking } from "../hooks/use-bookings";
 import { BookingChanges, ChangeBooking } from "./change-booking";
-import { CancelPaidBooking, NoShowException } from "./cancel-paid-booking";
+import { CancelPaidBooking, NoShowException, RefundDifference } from "./cancel-paid-booking";
 import { QuickReasons } from "./quick-reasons";
 import { BookingStatusBadge, PaymentStatusBadge } from "./booking-status-badge";
 
@@ -45,7 +45,7 @@ const DOCUMENT_BADGE = { pending: "warning", verified: "success", rejected: "dan
 export function BookingDetail({ id }: { id: string }) {
   const router = useRouter();
   const query = useBooking(id);
-  const { changeStatus, markPaid, markBookingPaid, reviewDocuments, remove } = useBookingMutations();
+  const { changeStatus, markPaid, markBookingPaid, receiveExtra, reviewDocuments, remove } = useBookingMutations();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   /** "Mark as paid in full": how it was paid, while the dialog is open. */
@@ -58,6 +58,7 @@ export function BookingDetail({ id }: { id: string }) {
   const [cancelling, setCancelling] = useState(false);
   const [excepting, setExcepting] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [refundingDifference, setRefundingDifference] = useState(false);
   const { can } = useAuth();
   // "Review bookings" opens this page; every action on it needs "Manage bookings".
   const canManage = can("manage_bookings");
@@ -112,7 +113,7 @@ export function BookingDetail({ id }: { id: string }) {
   // Rental Terms 3.1 B (c): the balance is paid before the vehicle is released.
   const balanceDue = booking.status === "confirmed" && payment !== null && payment.status !== "paid";
   const changeable = !booking.trip && (booking.status === "confirmed" || booking.status === "active");
-  const chargesDue = payment?.status === "paid" && booking.status !== "cancelled" ? booking.total - payment.amount : 0;
+  const owed = amountOwed(booking, payment);
   const canExcept = booking.status === "cancelled" && booking.cancellationKind === "no_show" && payment !== null && payment.status !== "refunded";
   const deadline = paymentDeadline(booking);
   const canReview = booking.status === "pending" && documentsStatus === "pending";
@@ -224,7 +225,7 @@ export function BookingDetail({ id }: { id: string }) {
           {booking.termsAcceptedAt && (
             <p className="text-sm text-muted">{t.termsAccepted(formatDateTime(booking.termsAcceptedAt))}</p>
           )}
-          <BookingChanges bookingId={booking.id} canManage={canManage && booking.status !== "cancelled"} />
+          <BookingChanges bookingId={booking.id} />
 
           <Card as="section" aria-labelledby="notes-heading">
             <CardHeader>
@@ -317,7 +318,28 @@ export function BookingDetail({ id }: { id: string }) {
                 </div>
               )}
               {balanceDue && <p className="text-sm font-medium">{t.balanceFirst}</p>}
-              {chargesDue > 0 && <p className="text-sm font-medium">{t.chargesDue(formatCurrency(chargesDue))}</p>}
+              {owed !== 0 && (
+                <div className="flex flex-col gap-2 rounded-md bg-surface-muted p-3 text-sm">
+                  <p className="font-medium">
+                    {owed > 0 ? t.extraDue(formatCurrency(owed)) : t.overpaid(formatCurrency(-owed))}
+                  </p>
+                  {canManage && owed > 0 && (
+                    <Button
+                      variant="outline"
+                      className="h-auto whitespace-normal"
+                      loading={receiveExtra.isPending}
+                      onClick={() => receiveExtra.mutate({ id: booking.id, amount: owed })}
+                    >
+                      {t.receiveExtra(formatCurrency(owed))}
+                    </Button>
+                  )}
+                  {canManage && owed < 0 && (
+                    <Button variant="outline" onClick={() => setRefundingDifference(true)}>
+                      {t.difference.button}
+                    </Button>
+                  )}
+                </div>
+              )}
               {booking.cancellation && (
                 <div className="flex flex-col gap-1 rounded-md bg-surface-muted p-3 text-sm">
                   <p className="font-medium">{t.cancelledByCustomer}</p>
@@ -529,7 +551,8 @@ export function BookingDetail({ id }: { id: string }) {
 
       {cancelling && <CancelPaidBooking details={details} onClose={() => setCancelling(false)} />}
       {excepting && <NoShowException details={details} onClose={() => setExcepting(false)} />}
-      {changing && <ChangeBooking booking={booking} onClose={() => setChanging(false)} />}
+      {refundingDifference && <RefundDifference details={details} onClose={() => setRefundingDifference(false)} />}
+      {changing && <ChangeBooking details={details} onClose={() => setChanging(false)} />}
 
       <ConfirmModal
         open={confirmingCancel}

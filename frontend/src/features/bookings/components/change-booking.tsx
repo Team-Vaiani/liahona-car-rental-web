@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { BookingDetails } from "@/api/bookings";
 import {
   Alert,
   Button,
@@ -22,7 +23,6 @@ import { formatCurrency } from "@/lib/currency";
 import { formatDateLong, formatDateTime, formatTime12h, todayISO, toTimestamp } from "@/lib/dates";
 import { offersDriver } from "@/lib/pricing";
 import { countRentalDays, isLongTerm } from "@/lib/rental";
-import type { Booking } from "@/types";
 import { useBookingMutations } from "../hooks/use-booking-mutations";
 import { useBookingChanges } from "../hooks/use-bookings";
 
@@ -32,7 +32,8 @@ const t = content.admin.bookings.detail.change;
  * Rental Terms 4.4 and 7.2: staff record a change they approved. A confirmed booking can change its dates,
  * times and vehicle; a rental under way only its return. Mounted only while open, so it starts afresh.
  */
-export function ChangeBooking({ booking, onClose }: { booking: Booking; onClose: () => void }) {
+export function ChangeBooking({ details, onClose }: { details: BookingDetails; onClose: () => void }) {
+  const { booking, payment } = details;
   const active = booking.status === "active";
   const [vehicleId, setVehicleId] = useState(booking.vehicleId ?? "");
   const [pickupDate, setPickupDate] = useState(booking.pickupDate);
@@ -56,12 +57,14 @@ export function ChangeBooking({ booking, onClose }: { booking: Booking; onClose:
   const validPeriod = toTimestamp(returnDate, returnTime) > toTimestamp(pickupDate, pickupTime);
   const chargeValid = /^\d{1,7}$/.test(chargeText.trim());
 
-  // The booked vehicle keeps its booked rate; another one is at its rate today.
+  // The price follows the number of days at the booked rates (change_booking does the same).
+  const charge = chargeValid ? Number(chargeText) : 0;
+  const days = countRentalDays(period);
+  const newTotal = booking.total + (booking.dailyRate + booking.driverRate) * (days - booking.days) + charge;
+  const paid = payment?.status === "paid" ? payment.amount : (payment?.downPayment?.amount ?? 0);
+  // Another vehicle keeps the booked rate, so staff see what it costs more and can add it as a charge.
   const vehicle = vehicles.data?.find((v) => v.id === vehicleId);
-  const rate = sameVehicle ? booking.dailyRate : vehicle?.pricePerDay;
-  const paidFor = booking.vehicleTotal + booking.driverTotal + booking.extraCharges;
-  const difference =
-    !unchanged && validPeriod && rate !== undefined ? (rate + booking.driverRate) * countRentalDays(period) - paidFor : null;
+  const vehicleExtra = !sameVehicle && vehicle && validPeriod ? (vehicle.pricePerDay - booking.dailyRate) * days : 0;
 
   const choices = (vehicles.data ?? []).filter(
     (v) => v.id === booking.vehicleId || (v.status === "available" && (!booking.withDriver || offersDriver(v.category))),
@@ -126,10 +129,17 @@ export function ChangeBooking({ booking, onClose }: { booking: Booking; onClose:
           </FormField>
         </div>
         {validPeriod && isLongTerm(period) && <Alert variant="warning" title={t.longTerm} />}
-        {difference !== null && (
-          <p role="status" className="rounded-md bg-surface-muted p-3 text-sm">
-            {difference > 0 ? t.suggestion(formatCurrency(difference)) : t.cheaper}
-          </p>
+        {!unchanged && validPeriod && (
+          <div role="status" className="flex flex-col gap-1 rounded-md bg-surface-muted p-3 text-sm">
+            {days !== booking.days && <p>{t.days(booking.days, days)}</p>}
+            <p className="font-medium">
+              {newTotal === booking.total
+                ? t.sameTotal(formatCurrency(newTotal))
+                : t.newTotal(formatCurrency(newTotal), formatCurrency(booking.total))}
+            </p>
+            {paid > newTotal && <p>{t.toRefund(formatCurrency(paid - newTotal))}</p>}
+            {vehicleExtra > 0 && <p>{t.vehicleSuggestion(formatCurrency(vehicleExtra))}</p>}
+          </div>
         )}
         <FormField label={t.charge} hint={t.chargeHint} error={showErrors && !chargeValid ? t.chargeInvalid : undefined}>
           <Input inputMode="numeric" value={chargeText} onChange={(e) => setChargeText(e.target.value)} />
@@ -146,10 +156,9 @@ export function ChangeBooking({ booking, onClose }: { booking: Booking; onClose:
 
 const when = (iso: string) => `${formatDateLong(iso.slice(0, 10))}, ${formatTime12h(iso.slice(11, 16))}`;
 
-/** The approved changes so far, with any charge still to be paid. Nothing when there are none. */
-export function BookingChanges({ bookingId, canManage }: { bookingId: string; canManage: boolean }) {
+/** The approved changes so far, with what each did to the price. Nothing when there are none. */
+export function BookingChanges({ bookingId }: { bookingId: string }) {
   const { data: changes = [] } = useBookingChanges(bookingId);
-  const { receiveCharge } = useBookingMutations();
   if (changes.length === 0) return null;
   return (
     <Card as="section" aria-labelledby="changes-heading">
@@ -165,23 +174,14 @@ export function BookingChanges({ bookingId, canManage }: { bookingId: string; ca
               <p className="text-sm text-muted">{formatDateTime(item.createdAt)}</p>
               <p className="font-medium">{t.period(when(item.newPickup), when(item.newReturn))}</p>
               {item.vehicleChanged && <p>{t.newVehicle}</p>}
-              <p className="text-sm">
-                {item.charge > 0
-                  ? `${t.chargeLine(formatCurrency(item.charge))} (${t.status[item.chargeStatus]})`
-                  : t.status.none}
-              </p>
-              {item.note && <p className="text-sm whitespace-pre-wrap text-muted">{item.note}</p>}
-              {canManage && item.chargeStatus === "due" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="self-start"
-                  loading={receiveCharge.isPending && receiveCharge.variables === item.id}
-                  onClick={() => receiveCharge.mutate(item.id)}
-                >
-                  {t.markReceived}
-                </Button>
+              {item.oldDays !== item.newDays && (
+                <p className="text-sm">
+                  {t.daysLine(item.oldDays, item.newDays, `${item.daysCharge < 0 ? "−" : "+"}${formatCurrency(Math.abs(item.daysCharge))}`)}
+                </p>
               )}
+              {item.charge > 0 && <p className="text-sm">{t.chargeLine(formatCurrency(item.charge))}</p>}
+              {item.oldDays === item.newDays && item.charge === 0 && <p className="text-sm">{t.samePrice}</p>}
+              {item.note && <p className="text-sm whitespace-pre-wrap text-muted">{item.note}</p>}
             </li>
           ))}
         </ul>

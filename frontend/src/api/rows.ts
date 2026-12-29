@@ -323,7 +323,9 @@ export interface BookingChangeRow {
   new_pickup: string;
   new_return: string;
   charge: number;
-  charge_status: BookingChange["chargeStatus"];
+  old_days: number;
+  new_days: number;
+  days_charge: number;
   note: string;
   created_at: string;
 }
@@ -334,7 +336,9 @@ export const toBookingChange = (row: BookingChangeRow): BookingChange => ({
   newPickup: row.new_pickup.slice(0, 16),
   newReturn: row.new_return.slice(0, 16),
   charge: row.charge,
-  chargeStatus: row.charge_status,
+  oldDays: row.old_days,
+  newDays: row.new_days,
+  daysCharge: row.days_charge,
   note: row.note,
   createdAt: row.created_at,
 });

@@ -224,6 +224,12 @@ export function BookingSummary({
                       <p className="font-medium">{formatCurrency(data.stillDue)}</p>
                     </div>
                   )}
+                  {!!data.toRefund && (
+                    <div className="flex items-start justify-between gap-4 rounded-md bg-surface-muted p-3">
+                      <p>{t.toRefund}</p>
+                      <p className="font-medium">{formatCurrency(data.toRefund)}</p>
+                    </div>
+                  )}
                   {data.deliveryNote && <p className="text-sm text-muted">{data.deliveryNote}</p>}
                   <p className="text-sm text-muted">{t.pricesNote}</p>
                 </div>

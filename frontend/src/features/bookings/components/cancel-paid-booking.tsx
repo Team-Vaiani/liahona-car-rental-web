@@ -8,11 +8,13 @@ import { content } from "@/content";
 import type { CancellationKind } from "@/lib/constants";
 import { formatCurrency } from "@/lib/currency";
 import { toTimestamp, todayISO } from "@/lib/dates";
+import { amountOwed } from "@/lib/pricing";
 import { useBookingMutations } from "../hooks/use-booking-mutations";
 import { useRefundQuote } from "../hooks/use-bookings";
 import { QuickReasons } from "./quick-reasons";
 
 const t = content.admin.bookings.detail.refund;
+const td = content.admin.bookings.detail.difference;
 const quickReasons = content.admin.bookings.detail.quickReasons.decline;
 
 /** The reasons that apply now. The database checks the same (booking_refund_quote). */
@@ -179,6 +181,53 @@ export function NoShowException({ details, onClose }: { details: BookingDetails;
         {quote.data && !quote.data.online ? (
           <p className="text-sm text-muted">{t.exceptionByHand}</p>
         ) : (
+          <Checkbox label={t.byHandOption} checked={byHandChosen} onChange={(e) => setByHand(e.target.checked)} />
+        )}
+        {quote.isError && <Alert variant="danger" title={t.quoteError} />}
+        {refund.isError && <RefundError message={refund.error.message} />}
+      </div>
+    </Modal>
+  );
+}
+
+/** A change made a paid booking cheaper: what was paid above the new price goes back, and the booking goes on. */
+export function RefundDifference({ details, onClose }: { details: BookingDetails; onClose: () => void }) {
+  const { booking, payment } = details;
+  const [byHandChosen, setByHand] = useState(false);
+  const quote = useRefundQuote(booking.id, "difference");
+  const { refund } = useBookingMutations();
+  const byHand = byHandChosen || quote.data?.online === false;
+  const amount = quote.data?.amount ?? -amountOwed(booking, payment);
+  const formatted = formatCurrency(amount);
+
+  return (
+    <Modal
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={td.title(formatted)}
+      description={
+        quote.data &&
+        (byHand ? td.descriptionByHand(formatted) : td.description(formatted, content.enums.paymentMethod[quote.data.method]))
+      }
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {content.admin.common.cancel}
+          </Button>
+          <Button
+            loading={refund.isPending}
+            disabled={!quote.data}
+            onClick={() =>
+              refund.mutate({ id: booking.id, kind: "difference", amount, reason: td.reason, byHand }, { onSuccess: onClose })
+            }
+          >
+            {byHand ? td.confirmByHand : td.confirm}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {quote.data?.online && (
           <Checkbox label={t.byHandOption} checked={byHandChosen} onChange={(e) => setByHand(e.target.checked)} />
         )}
         {quote.isError && <Alert variant="danger" title={t.quoteError} />}

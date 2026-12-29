@@ -1,3 +1,4 @@
+import type { Booking, Payment } from "@/types";
 import type { VehicleCategory } from "./constants";
 
 /**
@@ -90,4 +91,12 @@ export function buildQuote({
     collectionFee,
     total: vehicleTotal + driverTotal + deliveryFee + collectionFee,
   };
+}
+
+/**
+ * What a change left between the price and what was paid, for a booking already paid: above 0 the customer
+ * still owes it, below 0 it goes back to them. An unpaid balance is not in it (payment.amount follows the price).
+ */
+export function amountOwed(booking: Pick<Booking, "total" | "status">, payment: Pick<Payment, "status" | "amount"> | null): number {
+  return payment?.status === "paid" && booking.status !== "cancelled" ? booking.total - payment.amount : 0;
 }

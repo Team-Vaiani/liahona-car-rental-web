@@ -2,7 +2,7 @@ import type { BookingDetails } from "@/api/bookings";
 import { content } from "@/content";
 import { OUTSIDE_AREA, type DeliveryQuote, type GeoPoint } from "@/lib/delivery";
 import { MAPS_API_KEY } from "@/lib/maps";
-import { splitDownPayment, type Quote } from "@/lib/pricing";
+import { amountOwed, splitDownPayment, type Quote } from "@/lib/pricing";
 import { countRentalDays } from "@/lib/rental";
 import type { Vehicle } from "@/types";
 import type { FlowState } from "./flow-store";
@@ -46,6 +46,8 @@ export interface SummaryData {
   total: number | null;
   /** What is left to pay on a booking whose first price is paid (an additional charge). */
   stillDue?: number;
+  /** Paid above the price, after a change made the booking cheaper. */
+  toRefund?: number;
   /**
    * "Pay at pick-up": the down payment and the balance left for pick-up. `paidWith` is set once
    * the down payment has been paid (on a saved booking).
@@ -130,6 +132,7 @@ export function summaryFromBooking(
   { payAtPickup = false }: { payAtPickup?: boolean } = {},
 ): SummaryData {
   const { booking, vehicle, customer, payment } = details;
+  const owed = amountOwed(booking, payment);
   const split = payAtPickup && !payment ? splitDownPayment(booking.total) : null;
   const trip = booking.trip;
   return {
@@ -175,7 +178,8 @@ export function summaryFromBooking(
     deliveryNote: deliveryNote([booking.pickupArea, booking.returnArea]),
     extraCharges: booking.extraCharges,
     total: booking.total,
-    stillDue: payment?.status === "paid" && booking.status !== "cancelled" ? booking.total - payment.amount : 0,
+    stillDue: Math.max(0, owed),
+    toRefund: Math.max(0, -owed),
     downPayment: payment?.downPayment
       ? {
           amount: payment.downPayment.amount,

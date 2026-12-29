@@ -215,8 +215,11 @@ export interface RefundQuote {
   online: boolean;
 }
 
-/** "exception": a refund after a no-show, at the company's discretion. */
-export type RefundKind = CancellationKind | "exception";
+/**
+ * "exception": a refund after a no-show, at the company's discretion. "difference": what the customer paid
+ * above the price of a booking that got cheaper; the booking goes on.
+ */
+export type RefundKind = CancellationKind | "exception" | "difference";
 
 export async function getRefundQuote(bookingId: string, kind: RefundKind): Promise<RefundQuote> {
   const quote = unwrap(await db().rpc("booking_refund_quote", { booking_id: bookingId, kind })) as {
@@ -234,7 +237,7 @@ export interface RefundInput {
   reason: string;
   /** Staff send the money back themselves (paid by QR code or by hand, or PayMongo would not refund it). */
   byHand: boolean;
-  /** For an exception only: how much goes back. */
+  /** For an exception or a difference: how much goes back. */
   amount?: number;
 }
 
@@ -275,7 +278,7 @@ export interface ChangeBookingInput {
   pickupTime: string;
   returnDate: string;
   returnTime: string;
-  /** The additional charge agreed with the customer (0 for none). */
+  /** Another charge agreed with the customer (0 for none). The price follows the number of days by itself. */
   charge: number;
   note: string;
 }
@@ -296,9 +299,9 @@ export async function changeBooking(input: ChangeBookingInput): Promise<void> {
   );
 }
 
-/** Records that an additional charge due on its own was paid. */
-export async function receiveChangeCharge(changeId: string): Promise<void> {
-  check(await db().rpc("receive_change_charge", { change_id: changeId }));
+/** Records that what a change left to pay was received, for a booking that was already paid. */
+export async function receiveExtraPayment({ id, amount }: { id: string; amount: number }): Promise<void> {
+  check(await db().rpc("receive_extra_payment", { booking_id: id, amount }));
 }
 
 /**

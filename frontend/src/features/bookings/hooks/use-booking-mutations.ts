@@ -7,7 +7,7 @@ import {
   deleteBooking,
   markBookingPaid,
   markPaymentReceived,
-  receiveChangeCharge,
+  receiveExtraPayment,
   refundBooking,
   reviewBookingDocuments,
   type ChangeBookingInput,
@@ -89,7 +89,7 @@ export function useBookingMutations() {
       mutationFn: (input: RefundInput) => refundBooking(input),
       onSuccess: (_, { kind }) => {
         refresh();
-        toast({ title: kind === "exception" ? t.detail.refund.exceptionDone : t.detail.refund.done, variant: "success" });
+        toast({ title: kind === "exception" || kind === "difference" ? t.detail.refund.exceptionDone : t.detail.refund.done, variant: "success" });
       },
     }),
     /** Errors are shown in the dialog itself. */
@@ -100,8 +100,8 @@ export function useBookingMutations() {
         toast({ title: t.detail.change.done, variant: "success" });
       },
     }),
-    receiveCharge: useMutation({
-      mutationFn: (changeId: string) => receiveChangeCharge(changeId),
+    receiveExtra: useMutation({
+      mutationFn: receiveExtraPayment,
       onSuccess: () => {
         refresh();
         toast({ title: t.detail.change.received, variant: "success" });

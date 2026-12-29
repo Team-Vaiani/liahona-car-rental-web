@@ -243,9 +243,12 @@ export interface BookingChange {
   vehicleChanged: boolean;
   newPickup: string;
   newReturn: string;
+  oldDays: number;
+  newDays: number;
+  /** What the number of days changed in the price: negative when there are fewer. */
+  daysCharge: number;
+  /** Anything else staff agreed with the customer. */
   charge: number;
-  /** in_balance: part of the balance still due; due: to be paid on its own. */
-  chargeStatus: "none" | "in_balance" | "due" | "received";
   note: string;
   createdAt: string;
 }

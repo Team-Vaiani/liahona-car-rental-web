@@ -109,16 +109,45 @@ test("3.1 and 4.4: a change joins the balance, which is paid before the vehicle 
   await start.click();
   await expect(status.getByText(content.enums.bookingStatus.active, { exact: true })).toBeVisible();
 
-  // 7.2: once started, only the return can change, and the charge is paid on its own.
+  // 7.2: once started, only the return can change. One more day costs one more day.
   await status.getByRole("button", { name: d.change.extendButton }).click();
   await expect(dialog.getByLabel(d.change.vehicle)).toHaveCount(0);
   await dialog.getByLabel(d.change.returnTime).click();
   await page.getByRole("option", { name: "6:00 PM", exact: true }).click();
+  const day = total / 3;
+  await expect(dialog).toContainText(d.change.newTotal(formatCurrency(total + 2500 + day), formatCurrency(total + 2500)));
   await dialog.getByLabel(d.change.charge).fill("700");
   await dialog.getByRole("button", { name: d.change.save }).click();
-  await expect(status).toContainText(d.chargesDue(formatCurrency(700)));
-  await page.getByRole("button", { name: d.change.markReceived }).click();
-  await expect(status).not.toContainText(d.chargesDue(formatCurrency(700)));
+  await expect(status).toContainText(d.extraDue(formatCurrency(day + 700)));
+  await status.getByRole("button", { name: d.receiveExtra(formatCurrency(day + 700)) }).click();
+  await expect(status).not.toContainText(d.extraDue(formatCurrency(day + 700)));
+});
+
+test("a shorter rental costs less, and what was paid above it goes back", async ({ page }) => {
+  const { total, status, dialog } = await openConfirmed(page, "full");
+  const newTotal = (total / 3) * 2;
+  const back = formatCurrency(total - newTotal);
+  await status.getByRole("button", { name: d.change.button }).click();
+  await dialog.getByLabel(d.change.returnDate).click();
+  await expect(page.getByRole("grid").locator("button:focus")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("grid")).toHaveCount(0);
+  await expect(dialog).toContainText(d.change.days(3, 2));
+  await expect(dialog).toContainText(d.change.newTotal(formatCurrency(newTotal), formatCurrency(total)));
+  await expect(dialog).toContainText(d.change.toRefund(back));
+  await expectNoA11yViolations(page);
+  await dialog.getByRole("button", { name: d.change.save }).click();
+
+  await expect(status).toContainText(d.overpaid(back));
+  await expect(page.getByRole("region", { name: b.summary.title })).toContainText(b.summary.toRefund);
+  await status.getByRole("button", { name: d.difference.button }).click();
+  await expect(dialog).toContainText(d.difference.description(back, content.enums.paymentMethod.gcash));
+  await expectNoA11yViolations(page);
+  await dialog.getByRole("button", { name: d.difference.confirm }).click();
+  await expect(status).not.toContainText(d.overpaid(back));
+  await expect(status.getByText(content.enums.bookingStatus.confirmed, { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: d.payment, exact: true })).toContainText(formatCurrency(newTotal));
 });
 
 test("3.2: a rental of exactly one month is arranged with the team", async ({ page }) => {

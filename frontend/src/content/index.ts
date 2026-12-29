@@ -1095,6 +1095,7 @@ export const content = {
       driverLine: "Driver",
       extraCharges: "Approved Changes",
       stillDue: "Still Due",
+      toRefund: "To Be Refunded",
       option: "Rental Option",
       total: "Total",
       downPayment: `Down Payment (${DOWN_PAYMENT_RATE * 100}%)`,
@@ -1961,7 +1962,21 @@ export const content = {
           done: "Booking cancelled",
         },
         balanceFirst: "The balance must be received before the vehicle is released. Mark the payment as received first.",
-        chargesDue: (amount: string) => `Additional charges of ${amount} are still due.`,
+        extraDue: (amount: string) => `The booking changed after it was paid. ${amount} is still due.`,
+        receiveExtra: (amount: string) => `Mark ${amount} as received`,
+        overpaid: (amount: string) => `The booking changed after it was paid. ${amount} goes back to the customer.`,
+        /** Sending back what was paid above the new price. The booking goes on. */
+        difference: {
+          button: "Refund the difference",
+          title: (amount: string) => `Refund ${amount}?`,
+          description: (amount: string, method: string) =>
+            `${amount} goes back to the customer's ${method} through PayMongo. The booking goes on. This cannot be undone.`,
+          descriptionByHand: (amount: string) =>
+            `Send ${amount} back to the customer yourself, then record it here. The booking goes on.`,
+          confirm: "Refund the Difference",
+          confirmByHand: "I Have Refunded It",
+          reason: "The booking changed and costs less.",
+        },
         termsAccepted: (when: string) => `The customer agreed to the rental terms on ${when}.`,
         cancelledBecause: "Why it was cancelled",
         /** Changing a confirmed booking, or extending a rental under way (Rental Terms 4.4 and 7.2). */
@@ -1975,10 +1990,13 @@ export const content = {
           pickupTime: "Pick-up time",
           returnDate: "Return date",
           returnTime: "Return time",
-          charge: "Additional charge, in pesos",
-          chargeHint: "What you agreed with the customer. Leave 0 for none.",
-          suggestion: (amount: string) => `At the daily rates, this change comes to ${amount} more.`,
-          cheaper: "At the daily rates, this is not more than the booked price. The price stays as booked.",
+          charge: "Other additional charge, in pesos",
+          chargeHint: "Anything else you agreed with the customer. Leave 0 for none.",
+          days: (before: number, now: number) => `${now} ${now === 1 ? "day" : "days"} instead of ${before}.`,
+          newTotal: (total: string, before: string) => `New total: ${total} (was ${before}).`,
+          sameTotal: (total: string) => `The total stays ${total}.`,
+          toRefund: (amount: string) => `The customer already paid more, so ${amount} goes back to them.`,
+          vehicleSuggestion: (amount: string) => `At its daily rate, this vehicle comes to ${amount} more. Add it below if you agreed to charge it.`,
           chargeInvalid: "Enter a whole number of pesos, 0 or more.",
           longTerm:
             "This makes the rental one month or longer. The Rental Terms (3.2) then need a security deposit of one month's rental fee and a long-term rental agreement. Arrange both with the customer.",
@@ -1989,10 +2007,10 @@ export const content = {
           historyTitle: "Approved Changes",
           newVehicle: "Vehicle changed",
           period: (from: string, to: string) => `${from} to ${to}`,
+          daysLine: (before: number, now: number, amount: string) => `${now} ${now === 1 ? "day" : "days"} instead of ${before}: ${amount}`,
           chargeLine: (amount: string) => `Additional charge: ${amount}`,
-          status: { none: "No charge", in_balance: "In the balance", due: "Due", received: "Received" },
-          markReceived: "Mark charge as received",
-          received: "Charge marked as received",
+          samePrice: "Same price",
+          received: "Payment marked as received",
         },
         /** Removing a test, spam or fraudulent booking for good. */
         delete: {

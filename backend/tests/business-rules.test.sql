@@ -740,7 +740,7 @@ begin
 end $$;
 delete from request_log;
 insert into t.ids select 'T' || n, t.terms_booking(n, manila_today() + 5, manila_today() + 8, n <> 'down')
-  from unnest('{full,down,noshow,unpaid,change,extend,settled,nothing}'::text[]) n;
+  from unnest('{full,down,noshow,unpaid,change,extend,settled,nothing,cheaper,shrink}'::text[]) n;
 create view t.tb as select substr(i.k, 2) as n, b.* from t.ids i join bookings b on b.id::text = i.v where i.k like 'T%' and i.v ~ '^[0-9a-f]{8}-';
 select t.ok((select terms_accepted_at is not null from t.tb where n = 'full') and (select terms_accepted_at is null from t.tb where n = 'down'), '22: when the customer agreed to the terms is kept');
 
@@ -748,8 +748,8 @@ select t.ok((select terms_accepted_at is not null from t.tb where n = 'full') an
 select t.expect_error(format('select t.terms_booking(%L, %L, %L)', 'month', manila_today() + 5, (manila_today() + 5 + interval '1 month')::date), 'long_term');
 select t.ok(t.terms_booking('almost', manila_today() + 5, (manila_today() + 5 + interval '1 month')::date - 1) is not null, '3.2: a day less than a month is a short-term rental');
 
-select record_booking_payment(id, 'gcash', 'pay_' || n) from t.tb where n in ('full', 'extend');
-select record_booking_payment(id, 'pay_at_pickup', 'pay_' || n, 'gcash') from t.tb where n in ('down', 'noshow', 'unpaid', 'change', 'settled');
+select record_booking_payment(id, 'gcash', 'pay_' || n) from t.tb where n in ('full', 'extend', 'cheaper');
+select record_booking_payment(id, 'pay_at_pickup', 'pay_' || n, 'gcash') from t.tb where n in ('down', 'noshow', 'unpaid', 'change', 'settled', 'shrink');
 update payments set gateway = 'paymongo' where booking_id in (select id from t.tb);
 insert into payments (booking_id, method, amount, status) select id, 'pay_at_pickup', total, 'pending' from t.tb where n = 'nothing';
 grant select on t.tb to authenticated;
@@ -795,20 +795,51 @@ create temp table before as select * from t.tb;
 select t.expect_error(format($$update bookings set return_date = return_date + 1 where id = %L$$, (select id from t.tb where n = 'change')), 'invalid_transition');
 select t.expect_error(format($$update bookings set extra_charges = 5, total = total + 5 where id = %L$$, (select id from t.tb where n = 'change')), 'invalid_transition');
 select change_booking(id, (select id from vehicles where slug = 'toyota-fortuner'), pickup_date + 1, '09:00', return_date + 2, '09:00', 2000, 'Bigger car') from t.tb where n = 'change';
-select t.ok((select b.total = o.total + 2000 and p.amount = b.total and b.daily_rate = o.daily_rate and b.pickup_date = o.pickup_date + 1 and v.slug = 'toyota-fortuner'
-  from t.tb b join before o on o.id = b.id join payments p on p.booking_id = b.id join vehicles v on v.id = b.vehicle_id where b.n = 'change'), '4.4: a change adds its charge to the balance');
+select t.ok((select b.days = o.days + 1 and b.daily_rate = o.daily_rate and b.total = o.total + 2000 + o.daily_rate + o.driver_rate and p.amount = b.total and p.status = 'pending'
+  and b.pickup_date = o.pickup_date + 1 and v.slug = 'toyota-fortuner'
+  from t.tb b join before o on o.id = b.id join payments p on p.booking_id = b.id join vehicles v on v.id = b.vehicle_id where b.n = 'change'), '4.4: one day more and an agreed charge join the balance');
 select t.expect_error(format($$select change_booking(%L, %L, %L, '09:00', %L, '09:00', 0)$$, id, vehicle_id, pickup_date, return_date), 'invalid_input') from t.tb where n = 'change';
 select t.expect_error(format($$update bookings set return_date = return_date + 1 where id = %L$$, (select id from t.tb where n = 'change')), 'invalid_transition');
 
 -- 7.2: extending a rental under way, paid on its own
 update bookings set status = 'active' where id = (select id from t.tb where n = 'extend');
 select t.expect_error(format($$select change_booking(%L, %L, %L, '10:00', %L, '10:00', 0)$$, id, vehicle_id, pickup_date + 1, return_date + 1), 'invalid_transition') from t.tb where n = 'extend';
-select change_booking(id, vehicle_id, pickup_date, pickup_time, return_date + 1, return_time, 2800, '') from t.tb where n = 'extend';
-select t.ok((select b.total = o.total + 2800 and p.amount = o.total from t.tb b join before o on o.id = b.id join payments p on p.booking_id = b.id where b.n = 'extend'), '7.3: an extension is due on its own once paid in full');
-select receive_change_charge(c.id) from booking_changes c where charge_status = 'due';
-select t.ok((select p.amount = b.total from t.tb b join payments p on p.booking_id = b.id where n = 'extend'), 'a received charge is part of what was paid');
-select t.expect_error(format('select receive_change_charge(%L)', (select id from booking_changes where charge_status = 'received')), 'not_payable');
-select t.expect_error($$insert into booking_changes (booking_id, old_pickup, new_pickup, old_return, new_return, charge_status) values (gen_random_uuid(), now(), now(), now(), now(), 'none')$$, 'permission denied');
+select change_booking(id, vehicle_id, pickup_date, pickup_time, return_date + 1, return_time, 300, '') from t.tb where n = 'extend';
+create temp table due as select b.id, b.total - p.amount as amount, b.daily_rate + b.driver_rate + 300 as expected, p.amount as online from t.tb b join payments p on p.booking_id = b.id where n = 'extend';
+select t.ok((select amount = expected from due), '7.3: an extension already paid in full is due on its own, at the booked rates');
+select t.expect_error(format('select receive_extra_payment(%L, %s)', id, amount - 1), 'not_payable') from due;
+select receive_extra_payment(id, amount) from due;
+select t.ok((select p.amount = b.total from t.tb b join payments p on p.booking_id = b.id where n = 'extend'), 'an extra payment is part of what was paid');
+select t.expect_error(format('select receive_extra_payment(%L, %s)', id, amount), 'not_payable') from due;
+select t.expect_error(format('select booking_refund_quote(%L, ''difference'')', id), 'not_refundable') from due;
+
+-- the price goes down with the number of days, and what was paid above it goes back
+select change_booking(id, vehicle_id, pickup_date, pickup_time, return_date - 2, return_time, 0, '') from t.tb where n = 'cheaper';
+select t.ok((select b.days = 1 and b.total = o.total - 2 * (o.daily_rate + o.driver_rate) and p.amount = o.total and p.status = 'paid'
+  from t.tb b join before o on o.id = b.id join payments p on p.booking_id = b.id where b.n = 'cheaper'), 'fewer days cost less, and what was paid stays recorded');
+select t.ok((select booking_refund_quote(b.id, 'difference') @> jsonb_build_object('amount', o.total - b.total, 'online_amount', o.total)
+  and booking_refund_quote(b.id, 'customer') ->> 'amount' = (o.total - ceil(b.total * 0.2))::text from t.tb b join before o on o.id = b.id where b.n = 'cheaper'), 'the difference goes back, whatever happens to the booking later');
+select t.expect_error(format('select refund_difference(%L, 1)', id), 'invalid_input') from t.tb where n = 'cheaper';
+select t.expect_error(format('select refund_booking(%L, ''x'', null, ''difference'')', id), 'invalid_input') from t.tb where n = 'cheaper';
+select refund_difference(b.id, o.total - b.total, 'ref_diff') from t.tb b join before o on o.id = b.id where b.n = 'cheaper';
+select t.ok((select p.amount = b.total and p.status = 'paid' and p.online_left = b.total and b.status = 'confirmed' from t.tb b join payments p on p.booking_id = b.id where n = 'cheaper'), 'refunding the difference keeps the booking');
+select t.expect_error(format('select refund_difference(%L, 1)', id), 'not_refundable') from t.tb where n = 'cheaper';
+
+-- the balance goes down too, until the down payment covers the price
+select change_booking(id, vehicle_id, pickup_date, pickup_time, return_date + 7, return_time, 0, '') from t.tb where n = 'shrink';
+select t.ok((select p.amount = b.total and b.days = 10 and p.status = 'pending' from t.tb b join payments p on p.booking_id = b.id where n = 'shrink'), 'more days join the balance');
+reset role;
+update payments set down_payment_amount = amount / 5 where booking_id = (select id from t.tb where n = 'shrink');
+delete from email_outbox;
+set role authenticated;
+select change_booking(id, vehicle_id, pickup_date, pickup_time, pickup_date + 1, pickup_time, 0, '') from t.tb where n = 'shrink';
+select t.ok((select p.amount = p.down_payment_amount and p.amount = 2 * b.total and p.status = 'paid' from t.tb b join payments p on p.booking_id = b.id where n = 'shrink'), 'a down payment above the new price leaves no balance');
+select refund_difference(id, total) from t.tb where n = 'shrink';
+select t.ok((select p.amount = b.total and p.down_payment_amount = b.total and booking_refund_quote(b.id) ->> 'online_amount' = b.total::text from t.tb b join payments p on p.booking_id = b.id where n = 'shrink'), 'a difference refunded by hand');
+reset role;
+select t.ok(not exists (select 1 from email_outbox where event = 'balance_received'), 'no email about a balance nobody paid');
+set role authenticated;
+select t.expect_error($$insert into booking_changes (booking_id, old_pickup, new_pickup, old_return, new_return, old_days, new_days) values (gen_random_uuid(), now(), now(), now(), now(), 1, 1)$$, 'permission denied');
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 set role authenticated;
@@ -817,7 +848,8 @@ select t.expect_error(format($$select refund_no_show(%L, 1, 'x')$$, gen_random_u
 select t.ok((select count(*) from booking_changes) = 0, 'customers do not see the change log');
 reset role;
 set role anon;
-select t.expect_error(format($$select receive_change_charge(%L)$$, gen_random_uuid()), 'permission denied');
+select t.expect_error(format($$select receive_extra_payment(%L, 1)$$, gen_random_uuid()), 'permission denied');
+select t.expect_error(format($$select refund_difference(%L, 1)$$, gen_random_uuid()), 'permission denied');
 reset role;
 
 \echo ALL TESTS PASSED

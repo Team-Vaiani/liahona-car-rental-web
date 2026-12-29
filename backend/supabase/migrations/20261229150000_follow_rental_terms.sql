@@ -4,7 +4,8 @@
 --                    and the down payment kept
 --   3.2              one month or longer: arranged with staff (security deposit, long-term agreement)
 --   4.3              a no-show: nothing is refunded, unless staff make an exception
---   4.4, 7.2, 7.3    staff change the dates or the vehicle, or extend a rental, and add the extra charge
+--   4.4, 7.2, 7.3    staff change the dates or the vehicle, or extend a rental: the price follows the number
+--                    of days, up or down, and staff can add another charge
 --   4.5              the company cancels: everything paid goes back
 --   22               when the customer agreed to the terms is kept
 
@@ -24,7 +25,11 @@ alter table public.bookings add constraint bookings_price_adds_up check (
   and total = vehicle_total + driver_total + delivery_fee + collection_fee + extra_charges
 );
 
--- Approved changes to a booking. The price it was booked at stays; each change can add a charge.
+-- What can still be refunded through the gateway, once staff have received or refunded money by hand or sent
+-- part of it back (null: all that was paid online).
+alter table public.payments add column online_left integer check (online_left >= 0);
+
+-- Approved changes to a booking. The daily rates it was booked at stay; the price follows the number of days.
 create table public.booking_changes (
   id uuid primary key default gen_random_uuid(),
   booking_id uuid not null references public.bookings (id) on delete cascade,
@@ -34,13 +39,15 @@ create table public.booking_changes (
   new_pickup timestamp not null,
   old_return timestamp not null,
   new_return timestamp not null,
+  old_days integer not null,
+  new_days integer not null,
+  -- From the number of days, at the booked daily rates: negative when there are fewer.
+  days_charge integer not null default 0,
+  -- Anything else staff agreed with the customer, such as a bigger vehicle.
   charge integer not null default 0 check (charge >= 0),
-  -- none: no charge; in_balance: added to the balance still due; due: to be paid on its own; received: paid
-  charge_status text not null check (charge_status in ('none', 'in_balance', 'due', 'received')),
   note text not null default '',
   author_id uuid references public.staff (id) on delete set null,
-  created_at timestamptz not null default now(),
-  check ((charge = 0) = (charge_status = 'none'))
+  created_at timestamptz not null default now()
 );
 create index booking_changes_booking_id_idx on public.booking_changes (booking_id);
 
@@ -142,6 +149,34 @@ end;
 $$;
 
 -- The cancellation email also gets why, to explain the refund (or that there is none).
+create or replace function public.payments_queue_emails()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    -- The first payment of a request sent on the website: tell the customer and the team, who now
+    -- check the documents.
+    if exists (
+      select 1 from public.bookings b
+      where b.id = new.booking_id and b.status = 'pending' and b.documents_status is not null
+    ) then
+      perform public.queue_email('request_received', new.booking_id);
+      perform public.queue_email('staff_new_request', new.booking_id);
+    end if;
+    if new.status = 'processing' then
+      perform public.queue_email('staff_payment_reported', new.booking_id);
+    end if;
+  -- Not when a cheaper booking left no balance to receive (change_booking).
+  elsif old.status = 'pending' and new.status = 'paid' and new.amount > coalesce(new.down_payment_amount, 0) then
+    perform public.queue_email('balance_received', new.booking_id);
+  end if;
+  return new;
+end;
+$$;
+
 create or replace function public.bookings_queue_emails()
 returns trigger
 language plpgsql
@@ -192,7 +227,8 @@ drop function public.booking_refund_quote(uuid);
 drop function public.refund_booking(uuid, text, text);
 
 -- What goes back to the customer, by why the booking is cancelled. `kind` 'exception' is a refund after a
--- no-show, at the company's discretion (4.3 d): `amount` is then the most that can go back.
+-- no-show, at the company's discretion (4.3 d): `amount` is then the most that can go back. 'difference' is
+-- what was paid above the price of a booking that got cheaper (change_booking); the booking goes on.
 create function public.booking_refund_quote(booking_id uuid, kind text default 'company')
 returns jsonb
 language plpgsql
@@ -219,6 +255,8 @@ begin
      or (v_payment.status = 'pending' and v_payment.down_payment_amount is null)
      or not (case when booking_refund_quote.kind = 'exception'
        then v_booking.status = 'cancelled' and v_booking.cancellation_kind = 'no_show'
+       when booking_refund_quote.kind = 'difference'
+       then v_booking.status in ('confirmed', 'active', 'completed') and v_payment.status = 'paid' and v_payment.amount > v_booking.total
        else v_booking.status in ('pending', 'approved', 'confirmed') end) then
     raise exception 'not_refundable' using detail = 'This booking has no payment to refund.';
   end if;
@@ -230,6 +268,8 @@ begin
   case booking_refund_quote.kind
     when 'company', 'exception' then
       null;
+    when 'difference' then
+      v_fee := v_booking.total;
     when 'customer' then
       v_fee := least(v_paid, ceil(v_booking.total * (select s.cancellation_fee_rate from public.settings s))::integer);
       -- The down payment itself is never refunded (it is rounded up, so it can be a peso more than the fee).
@@ -247,6 +287,8 @@ begin
     else
       raise exception 'invalid_input' using detail = 'Unknown reason for cancelling.';
   end case;
+  -- What was paid above the price is never kept.
+  v_fee := least(v_fee, v_booking.total);
 
   return jsonb_build_object(
     'amount', v_paid - v_fee,
@@ -254,13 +296,13 @@ begin
     'method', coalesce(v_payment.down_payment_method, v_payment.method),
     'gateway', v_payment.gateway,
     'payment_ref', v_payment.provider_ref,
-    -- The part paid through the gateway: a balance or an extra charge staff received is not in it.
-    'online_amount', case when v_payment.gateway is null then 0 else coalesce(
-      v_payment.down_payment_amount,
-      v_payment.amount - (select coalesce(sum(c.charge), 0) from public.booking_changes c
-        where c.booking_id = v_booking.id and c.charge_status = 'received')::integer
-    ) end
-  );
+    -- The part paid through the gateway: a balance or an extra payment staff received is not in it.
+    'online_amount', case when v_payment.gateway is null then 0
+      else least(v_paid, coalesce(v_payment.online_left, v_payment.down_payment_amount, v_payment.amount)) end
+  )
+  -- Each change can be followed by one refund of the difference.
+  || case when booking_refund_quote.kind = 'difference' then jsonb_build_object('change_id',
+    (select c.id from public.booking_changes c where c.booking_id = v_booking.id order by c.created_at desc limit 1)) else '{}' end;
 end;
 $$;
 
@@ -277,8 +319,8 @@ declare
   v_amount integer;
 begin
   select * into v_booking from public.bookings b where b.id = refund_booking.booking_id for update;
-  if refund_booking.kind = 'exception' then
-    raise exception 'invalid_input' using detail = 'Use refund_no_show for an exception.';
+  if refund_booking.kind in ('exception', 'difference') then
+    raise exception 'invalid_input' using detail = 'Use refund_no_show or refund_difference.';
   end if;
   v_quote := public.booking_refund_quote(refund_booking.booking_id, refund_booking.kind);
   v_amount := (v_quote ->> 'amount')::integer;
@@ -353,9 +395,11 @@ $$;
 -- Changing a booking (4.4) or extending a rental (7.2)
 -- ---------------------------------------------------------------------------
 
--- A confirmed booking: its dates, times and vehicle. A rental under way: its return only. `charge` is
--- the additional charge staff agreed with the customer: it joins the balance while one is still due,
--- otherwise it is paid on its own (receive_change_charge). Staff check the vehicle is free themselves.
+-- A confirmed booking: its dates, times and vehicle. A rental under way: its return only. The price follows
+-- the number of days at the booked daily rates, up or down; `charge` is anything else staff agreed with the
+-- customer. A balance still due follows the new price. A booking already paid in full keeps what was paid, and
+-- the difference is received (receive_extra_payment) or refunded (refund_difference). Staff check the vehicle
+-- is free themselves.
 create function public.change_booking(
   booking_id uuid,
   vehicle_id uuid,
@@ -380,7 +424,9 @@ declare
   v_new_pickup timestamp := change_booking.pickup_date + change_booking.pickup_time;
   v_new_return timestamp := change_booking.return_date + change_booking.return_time;
   v_charge integer := coalesce(change_booking.charge, 0);
-  v_status text;
+  v_days integer;
+  v_days_charge integer;
+  v_total integer;
 begin
   if not public.staff_has('{manage_bookings}') then
     raise exception 'forbidden' using errcode = '42501', detail = 'Changing bookings needs the Manage bookings permission.';
@@ -419,76 +465,110 @@ begin
   end if;
 
   select * into v_payment from public.payments p where p.booking_id = v_booking.id for update;
-  v_status := case
-    when v_charge = 0 then 'none'
-    when v_payment.status = 'pending' then 'in_balance'
-    else 'due'
-  end;
-  if v_status = 'in_balance' then
-    update public.payments p set amount = p.amount + v_charge where p.id = v_payment.id;
+  v_days := public.rental_days(change_booking.pickup_date, change_booking.pickup_time, change_booking.return_date, change_booking.return_time);
+  v_days_charge := (v_booking.daily_rate + v_booking.driver_rate) * (v_days - v_booking.days);
+  v_total := v_booking.total + v_days_charge + v_charge;
+  if v_payment.status = 'pending' then
+    -- A down payment that covers the new price leaves no balance.
+    update public.payments p
+    set amount = greatest(v_total, coalesce(p.down_payment_amount, 0)),
+        status = case when p.down_payment_amount >= v_total then 'paid' else p.status end
+    where p.id = v_payment.id;
   end if;
 
   insert into public.booking_changes (booking_id, old_vehicle_id, new_vehicle_id, old_pickup, new_pickup, old_return,
-    new_return, charge, charge_status, note, author_id)
+    new_return, old_days, new_days, days_charge, charge, note, author_id)
   values (v_booking.id, v_booking.vehicle_id, v_vehicle.id, v_old_pickup, v_new_pickup, v_old_return, v_new_return,
-    v_charge, v_status, left(trim(coalesce(change_booking.note, '')), 2000), (select auth.uid()));
+    v_booking.days, v_days, v_days_charge, v_charge, left(trim(coalesce(change_booking.note, '')), 2000), (select auth.uid()));
 
   perform set_config('app.booking_change', v_booking.id::text, true);
   update public.bookings b
   set vehicle_id = v_vehicle.id,
       pickup_date = change_booking.pickup_date, pickup_time = change_booking.pickup_time,
       return_date = change_booking.return_date, return_time = change_booking.return_time,
-      extra_charges = b.extra_charges + v_charge, total = b.total + v_charge
+      days = v_days, vehicle_total = b.daily_rate * v_days, driver_total = b.driver_rate * v_days,
+      extra_charges = b.extra_charges + v_charge, total = v_total
   where b.id = v_booking.id;
   perform set_config('app.booking_change', '', true);
 
   insert into public.activities (type, body, customer_id, author_id)
-  values ('note', format('Booking %s changed: %s, %s to %s. Additional charge: PHP %s.', v_booking.reference, v_vehicle.name,
-    to_char(v_new_pickup, 'YYYY-MM-DD HH24:MI'), to_char(v_new_return, 'YYYY-MM-DD HH24:MI'), v_charge),
+  values ('note', format('Booking %s changed: %s, %s to %s (%s days). Additional charge: PHP %s. Total: PHP %s, was PHP %s.', v_booking.reference, v_vehicle.name,
+    to_char(v_new_pickup, 'YYYY-MM-DD HH24:MI'), to_char(v_new_return, 'YYYY-MM-DD HH24:MI'), v_days, v_charge, v_total, v_booking.total),
     v_booking.customer_id, (select auth.uid()));
   return public.booking_details(v_booking.id, true);
 end;
 $$;
 
--- Staff received an additional charge that was due on its own.
-create function public.receive_change_charge(change_id uuid)
+-- What the customer paid no longer matches the price after a change. Staff received what was missing …
+create function public.receive_extra_payment(booking_id uuid, amount integer)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_change public.booking_changes;
   v_booking public.bookings;
+  v_payment public.payments;
 begin
   if not public.staff_has('{manage_bookings}') then
     raise exception 'forbidden' using errcode = '42501', detail = 'Recording payments needs the Manage bookings permission.';
   end if;
-  -- The booking is locked first, as everywhere else, so this waits for a cancellation in progress.
-  select b.* into v_booking from public.bookings b
-  join public.booking_changes c on c.booking_id = b.id
-  where c.id = receive_change_charge.change_id for update of b;
-  update public.booking_changes c set charge_status = 'received'
-  where c.id = receive_change_charge.change_id and c.charge_status = 'due' and v_booking.status <> 'cancelled'
-  returning * into v_change;
-  if v_change.id is null then
-    raise exception 'not_payable' using detail = 'This charge is not waiting to be paid.';
+  select * into v_booking from public.bookings b where b.id = receive_extra_payment.booking_id for update;
+  select * into v_payment from public.payments p where p.booking_id = v_booking.id for update;
+  -- The amount staff saw must still be what is due, so a second click or an old page records nothing.
+  if v_payment.id is null or v_payment.status <> 'paid' or v_booking.status = 'cancelled'
+     or v_booking.total <= v_payment.amount
+     or receive_extra_payment.amount is distinct from v_booking.total - v_payment.amount then
+    raise exception 'not_payable' using detail = 'This amount is not waiting to be paid.';
   end if;
-  update public.payments p set amount = p.amount + v_change.charge where p.booking_id = v_change.booking_id;
+  update public.payments p
+  set amount = v_booking.total,
+      online_left = coalesce(p.online_left, p.down_payment_amount, p.amount)
+  where p.id = v_payment.id;
   insert into public.activities (type, body, customer_id, author_id)
-  values ('note', format('Additional charge of PHP %s received for booking %s.', v_change.charge, v_booking.reference),
+  values ('note', format('Additional payment of PHP %s received for booking %s.', receive_extra_payment.amount, v_booking.reference),
     v_booking.customer_id, (select auth.uid()));
+end;
+$$;
+
+-- … or sent back what was paid above the new, lower price. The booking goes on.
+create function public.refund_difference(booking_id uuid, amount integer, refund_ref text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_booking public.bookings;
+  v_quote jsonb;
+  v_ref text := nullif(trim(coalesce(refund_difference.refund_ref, '')), '');
+begin
+  select * into v_booking from public.bookings b where b.id = refund_difference.booking_id for update;
+  v_quote := public.booking_refund_quote(refund_difference.booking_id, 'difference');
+  if refund_difference.amount is distinct from (v_quote ->> 'amount')::integer then
+    raise exception 'invalid_input' using detail = 'The amount to refund has changed. Check the booking again.';
+  end if;
+  update public.payments p
+  set amount = v_booking.total,
+      down_payment_amount = case when p.down_payment_amount is not null then least(p.down_payment_amount, v_booking.total) end,
+      online_left = coalesce(p.online_left, p.down_payment_amount, p.amount)
+        - case when v_ref is null then 0 else refund_difference.amount end
+  where p.booking_id = v_booking.id;
+  insert into public.activities (type, body, customer_id, author_id)
+  values ('note', format('PHP %s refunded for booking %s after its price went down (%s).', refund_difference.amount, v_booking.reference,
+    case when v_ref is null then 'by hand' else 'PayMongo refund ' || v_ref end), v_booking.customer_id, (select auth.uid()));
+  return public.booking_details(v_booking.id, true);
 end;
 $$;
 
 revoke execute on function public.booking_refund_quote(uuid, text), public.refund_booking(uuid, text, text, text),
   public.refund_no_show(uuid, integer, text, text),
   public.change_booking(uuid, uuid, date, time, date, time, integer, text),
-  public.receive_change_charge(uuid) from public, anon;
+  public.receive_extra_payment(uuid, integer), public.refund_difference(uuid, integer, text) from public, anon;
 grant execute on function public.booking_refund_quote(uuid, text), public.refund_booking(uuid, text, text, text),
   public.refund_no_show(uuid, integer, text, text),
   public.change_booking(uuid, uuid, date, time, date, time, integer, text),
-  public.receive_change_charge(uuid) to authenticated;
+  public.receive_extra_payment(uuid, integer), public.refund_difference(uuid, integer, text) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Booking requests: the same function as in …_form_safeguards.sql, plus the long-term rule and terms_accepted
