@@ -128,7 +128,7 @@ export function WebsiteEditor() {
                 <TabsContent key={part} value={part} forceMount className="data-[state=inactive]:hidden">
                   <PartEditor part={part} saved={query.data[part]} validate={validateLegal}>
                     {(draft, update, errors) => (
-                      <LegalFields draft={draft} update={update} errors={errors} placeholder={!query.data.edited[part]} />
+                      <LegalFields draft={draft} update={update} errors={errors} />
                     )}
                   </PartEditor>
                 </TabsContent>
@@ -605,17 +605,14 @@ function LegalFields({
   draft,
   update,
   errors,
-  placeholder,
 }: {
   draft: LegalContent;
   update: Update<LegalContent>;
   errors: Errors;
-  placeholder: boolean;
 }) {
   const l = t.legal;
   return (
     <Card className="gap-5 p-5 md:p-6">
-      {placeholder && <Alert variant="warning" title={l.placeholderNote} />}
       <FormField label={l.titleLabel} required error={errors.title}>
         <Input value={draft.title} onChange={(e) => update({ title: e.target.value })} />
       </FormField>

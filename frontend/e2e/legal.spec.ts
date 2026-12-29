@@ -39,12 +39,12 @@ test.describe("the two legal pages", () => {
     ["Privacy Policy", "/privacy", legal.privacy],
     ["Rental Terms", "/terms", legal.terms],
   ] as const) {
-    test(`${path} opens from the footer and shows the placeholder notice and every section`, async ({ page }) => {
+    test(`${path} opens from the footer and shows every section`, async ({ page }) => {
       await visit(page, "/");
       await page.getByRole("contentinfo").getByRole("link", { name: linkName }).click();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await expect(h1(page, doc.title)).toBeVisible();
-      await expect(page.getByText(legal.notice)).toBeVisible();
+      await expect(page.getByRole("main")).not.toContainText(/placeholder|\bela['’]?s\b|iloilo/i);
       for (const section of doc.sections) {
         await expect(page.getByRole("heading", { level: 2, name: section.title, exact: true })).toBeVisible();
       }

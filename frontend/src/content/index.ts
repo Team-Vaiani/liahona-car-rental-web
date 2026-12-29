@@ -6,6 +6,7 @@
 import { PAYMENT_DEADLINE_HOURS } from "../lib/booking-status";
 import type { VehicleCategory } from "../lib/constants";
 import { DOWN_PAYMENT_RATE } from "../lib/pricing";
+import { PRIVACY_POLICY, RENTAL_TERMS } from "./legal";
 
 /** The terms checkbox is a sentence with a link in it, so the sentence is kept in two parts. */
 const TERMS_LEAD = "I agree to the ";
@@ -535,111 +536,11 @@ export const content = {
   },
 
   /** Placeholder legal pages. The company must replace all of this with its approved text before going live. */
+  /** The two documents themselves are in ./legal.ts. */
   legal: {
-    notice: "Placeholder: this text must be replaced with the company's approved version before the website goes live.",
-    blank: "[to be set by the company]",
     privacyNote: { lead: "Read how we use your information in our", link: "Privacy Policy" },
-    privacy: {
-      meta: {
-        title: "Privacy Policy",
-        description: "Placeholder: how we collect, use and keep your personal information.",
-      },
-      title: "Privacy Policy",
-      subtitle: "Placeholder: how we handle your personal information.",
-      sections: [
-        {
-          title: "What Personal Data We Collect",
-          body: [
-            "Placeholder: we collect your name, email address, phone number, driver's license number, booking details and any review you write.",
-          ],
-        },
-        {
-          title: "Why We Use It",
-          body: ["Placeholder: [reasons to be set by the company]."],
-        },
-        {
-          title: "Who Can See It",
-          body: ["Placeholder: company staff can see this information."],
-        },
-        {
-          title: "How Long We Keep It",
-          body: ["Placeholder: [retention period to be set by the company]."],
-        },
-        {
-          title: "Saved Details and Cookies",
-          body: [
-            "Placeholder: if you have an account, your name, email and phone number are saved to it so we can offer to fill them in on future bookings. They are only filled in if you choose yes.",
-            "Placeholder: they are kept until you ask us to delete them.",
-            "Placeholder: a login cookie is used only to keep you signed in.",
-          ],
-        },
-        {
-          title: "Payment Providers and Emails",
-          body: [
-            "Placeholder: payments may be handled by PayPal, Wise, GCash or Maya, and their own privacy policies apply.",
-            "Placeholder: we send emails such as booking confirmations and login codes.",
-          ],
-        },
-        {
-          title: "Your Rights and How to Ask",
-          body: ["Placeholder: [your rights to be set out by the company]. To ask, contact us using the details below."],
-        },
-        {
-          title: "Privacy Contact",
-          body: ["Name: [name]", "Email: [email]"],
-        },
-      ],
-    },
-    terms: {
-      meta: {
-        title: "Rental Terms and Conditions",
-        description: "Placeholder: the terms that apply when you rent a vehicle from us.",
-      },
-      title: "Rental Terms and Conditions",
-      subtitle: "Placeholder: the terms that apply to every rental.",
-      sections: [
-        {
-          title: "Who May Rent",
-          body: ["Placeholder: [driver's minimum age and license requirements to be set by the company]."],
-        },
-        {
-          title: "Booking and Payment",
-          body: ["Placeholder: [how booking and payment work, to be set by the company]."],
-        },
-        {
-          title: "Rates and Rental Days",
-          body: ["Placeholder: rates are per day. A rental day is 24 hours, so 25 hours counts as 2 days."],
-        },
-        {
-          title: "Deposit",
-          body: ["Placeholder: [deposit to be set by the company]."],
-        },
-        {
-          title: "Fuel and Mileage",
-          body: ["Placeholder: [fuel and mileage rules to be set by the company]."],
-        },
-        {
-          title: "Damage, Accidents and Insurance",
-          body: ["Placeholder: [damage, accident and insurance terms to be set by the company]."],
-        },
-        {
-          title: "Late Returns",
-          body: ["Placeholder: [late return terms to be set by the company]."],
-        },
-        {
-          title: "Cancellations and Changes",
-          body: ["Placeholder: [cancellation and change terms to be set by the company]."],
-        },
-        {
-          title: "With a Driver, Tours and Point-to-Point Trips",
-          body: ["Placeholder: [terms for these services to be set by the company]."],
-        },
-        {
-          title: "Contact",
-          body: ["Placeholder: [contact details to be set by the company]."],
-        },
-      ],
-    },
+    privacy: PRIVACY_POLICY,
+    terms: RENTAL_TERMS,
   },
 
   about: {
@@ -2167,7 +2068,6 @@ export const content = {
         subtitleLabel: "Line under the title",
         bodyLabel: "Text",
         bodyHint: "Give each section a Heading. Lists and links work too.",
-        placeholderNote: "The website still shows the placeholder text. Once you save, the “Placeholder” notice disappears from the page.",
       },
       /** The Renter photos tab: the home page's renters and guests carousel (src/features/website/components/rental-photos-editor.tsx). */
       rentalsTab: "Renter Photos",

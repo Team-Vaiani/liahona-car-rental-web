@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { content } from "@/content";
+import type { LegalBlock, LegalText } from "@/content/legal";
 
 /**
  * The parts of the public website staff can change on Admin → Website editor, saved in the database
@@ -110,8 +111,6 @@ export interface SiteContent {
   contact: ContactContent;
   privacy: LegalContent;
   terms: LegalContent;
-  /** The legal pages saved in the editor (their built-in text is a placeholder, and says so). */
-  edited: { privacy: boolean; terms: boolean };
 }
 
 // ---------------------------------------------------------------------------
@@ -121,8 +120,17 @@ export interface SiteContent {
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const paragraphs = (lines: readonly string[]) => lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("");
-const legalBody = (sections: readonly { title: string; body: readonly string[] }[]) =>
-  sections.map((section) => `<h2>${escapeHtml(section.title)}</h2>${paragraphs(section.body)}`).join("");
+
+/** Escaped text, with [text](https://…) as a link. */
+const legalInline = (text: string) => escapeHtml(text).replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+const legalBlock = (block: LegalBlock) => {
+  if (typeof block === "string") return `<p>${legalInline(block)}</p>`;
+  if ("heading" in block) return `<h3>${legalInline(block.heading)}</h3>`;
+  return `<ul>${block.list.map((item) => `<li><p>${legalInline(item)}</p></li>`).join("")}</ul>`;
+};
+const legalBody = ({ intro, sections }: LegalText) =>
+  intro.map(legalBlock).join("") +
+  sections.map((section) => `<h2>${escapeHtml(section.title)}</h2>${section.body.map(legalBlock).join("")}`).join("");
 
 /**
  * The team photos shipped with the website, in the order of content.about.team.members. Neighbours with the same
@@ -189,14 +197,13 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   privacy: {
     title: content.legal.privacy.title,
     subtitle: content.legal.privacy.subtitle,
-    body: legalBody(content.legal.privacy.sections),
+    body: legalBody(content.legal.privacy),
   },
   terms: {
     title: content.legal.terms.title,
     subtitle: content.legal.terms.subtitle,
-    body: legalBody(content.legal.terms.sections),
+    body: legalBody(content.legal.terms),
   },
-  edited: { privacy: false, terms: false },
 };
 
 /**
@@ -224,7 +231,6 @@ export function siteContentFrom(rows: readonly { key: string; value: unknown }[]
     contact: mergePart("contact", saved.contact),
     privacy: mergePart("privacy", saved.privacy),
     terms: mergePart("terms", saved.terms),
-    edited: { privacy: "privacy" in saved, terms: "terms" in saved },
   };
 }
 
