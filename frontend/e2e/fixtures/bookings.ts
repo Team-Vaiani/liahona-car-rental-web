@@ -97,6 +97,7 @@ const built = rows.map((row, index) => {
     returnArea: null,
     deliveryFee: 0,
     collectionFee: 0,
+    extraCharges: 0,
     total: quote.total,
     status: row.status,
     paymentId,

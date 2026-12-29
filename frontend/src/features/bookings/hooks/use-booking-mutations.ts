@@ -2,12 +2,16 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  changeBooking,
   changeBookingStatus,
   deleteBooking,
   markBookingPaid,
   markPaymentReceived,
+  receiveChangeCharge,
   refundBooking,
   reviewBookingDocuments,
+  type ChangeBookingInput,
+  type RefundInput,
 } from "@/api/booking-admin";
 import { ApiError } from "@/api/client";
 import { useToast } from "@/components/ui";
@@ -82,10 +86,29 @@ export function useBookingMutations() {
     }),
     /** Errors are shown in the refund dialog itself (e.g. PayMongo refused), so staff can refund by hand. */
     refund: useMutation({
-      mutationFn: ({ id, reason, byHand }: { id: string; reason: string; byHand: boolean }) => refundBooking(id, reason, byHand),
+      mutationFn: (input: RefundInput) => refundBooking(input),
+      onSuccess: (_, { kind }) => {
+        refresh();
+        toast({ title: kind === "exception" ? t.detail.refund.exceptionDone : t.detail.refund.done, variant: "success" });
+      },
+    }),
+    /** Errors are shown in the dialog itself. */
+    change: useMutation({
+      mutationFn: (input: ChangeBookingInput) => changeBooking(input),
       onSuccess: () => {
         refresh();
-        toast({ title: t.detail.refund.done, variant: "success" });
+        toast({ title: t.detail.change.done, variant: "success" });
+      },
+    }),
+    receiveCharge: useMutation({
+      mutationFn: (changeId: string) => receiveChangeCharge(changeId),
+      onSuccess: () => {
+        refresh();
+        toast({ title: t.detail.change.received, variant: "success" });
+      },
+      onError: () => {
+        refresh();
+        toast({ title: content.admin.common.saveError, variant: "danger" });
       },
     }),
     remove: useMutation({

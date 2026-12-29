@@ -45,7 +45,7 @@ export function useSubmitStep() {
     isBusy: mutation.isPending || mutation.isSuccess,
     /** Why the request could not be sent, or null. */
     error,
-    submit: () => {
+    submit: (termsAccepted: boolean) => {
       const { rental, customer, documents } = state;
       if (!rental || !vehicle || !customer || !quote) return;
       // Self-drive only: a booking with a driver sends no photos.
@@ -64,6 +64,7 @@ export function useSubmitStep() {
         customer,
         documents: quote.withDriver ? null : documents,
         expectedTotal: quote.total,
+        termsAccepted,
       });
     },
   };

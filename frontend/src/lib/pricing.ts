@@ -18,6 +18,18 @@ export const DRIVER_DAILY_RATE = 1000;
  */
 export const DOWN_PAYMENT_RATE = 0.2;
 
+/**
+ * Rental Terms 3.1 A (b) and 4.2: kept when a customer who paid in full cancels. For the words shown to
+ * customers; the database has its own copy (settings.cancellation_fee_rate) and works out every refund.
+ */
+export const CANCELLATION_FEE_RATE = 0.2;
+
+/** Splits a full payment into the cancellation fee and what is refunded if the customer cancels. */
+export function splitCancellation(total: number): { fee: number; refund: number } {
+  const fee = Math.ceil(total * CANCELLATION_FEE_RATE);
+  return { fee, refund: total - fee };
+}
+
 /** Splits a total into the down payment (rounded up to the peso) and the balance due at pick-up. */
 export function splitDownPayment(total: number): { downPayment: number; balance: number } {
   const downPayment = Math.ceil(total * DOWN_PAYMENT_RATE);

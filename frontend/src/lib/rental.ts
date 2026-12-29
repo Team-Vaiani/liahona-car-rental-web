@@ -1,14 +1,13 @@
 import { z } from "zod";
 import { content } from "@/content";
-import { addDaysISO, todayISO, toTimestamp } from "./dates";
+import { addDaysISO, addMonthsISO, todayISO, toTimestamp } from "./dates";
 import { POINT_TEXT } from "./delivery";
 import { buildQuote } from "./pricing";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** How far ahead a car can be booked, and the longest rental. */
+/** How far ahead a car can be booked. */
 const MAX_DAYS_AHEAD = 730;
-const MAX_RENTAL_DAYS = 365;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const time = z.string().regex(/^\d{2}:\d{2}$/);
@@ -32,16 +31,27 @@ export const returnAfterPickup = {
   error: { path: ["returnDate"], message: content.validation.returnBeforePickup },
 };
 
-/** The other limits the database checks (…_form_safeguards.sql), as schema rules. */
+type Period = { pickupDate: string; pickupTime: string; returnDate: string; returnTime: string };
+
+/**
+ * Rental Terms 3.2: one month or longer, including exactly one month. It needs a security deposit and a
+ * long-term agreement, so it is arranged with our team instead of booked and paid online.
+ */
+export function isLongTerm(v: Period): boolean {
+  if (!v.pickupDate || !v.returnDate) return false;
+  return toTimestamp(v.returnDate, v.returnTime) >= toTimestamp(addMonthsISO(v.pickupDate, 1), v.pickupTime);
+}
+
+/** The other limits the database checks (…_form_safeguards.sql, …_follow_rental_terms.sql), as schema rules. */
 export function checkRentalLimits(
-  v: { pickupDate: string; pickupTime: string; returnDate: string; returnTime: string },
+  v: Period,
   ctx: z.RefinementCtx,
 ) {
   const today = todayISO();
   const fail = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
   if (v.pickupDate === today && toTimestamp(v.pickupDate, v.pickupTime) < Date.now()) fail("pickupDate", content.validation.pickupPassed);
   if (v.pickupDate > addDaysISO(today, MAX_DAYS_AHEAD)) fail("pickupDate", content.validation.tooFarAhead);
-  else if (v.returnDate > addDaysISO(v.pickupDate, MAX_RENTAL_DAYS)) fail("returnDate", content.validation.rentalTooLong);
+  else if (isLongTerm(v)) fail("returnDate", content.validation.longTerm);
 }
 
 /** Where and when: shared by the home quick search, the catalog and the booking flow. */

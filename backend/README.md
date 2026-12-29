@@ -62,6 +62,7 @@ The website (`frontend/src/api`) reads and writes these tables and calls these f
 | `…_liahona_transparent_vehicle_photos.sql` | **Transparent vehicle photos**: the cars' model shots are now transparent cutouts, so the `original` flag (a photo with its own white background) is dropped from them and they sit on the vehicle stage like the motorcycles. Staff uploads are left alone. |
 | `…_liahona_tours.sql` | **Liahona's tours** (Website editor → Tours): the four tours on the Tours page, as `trips` rows (`tagline`, `photos` = the card photo, `itinerary` = the places to visit with their photos, `price` 0 = "Contact Us for Rates"). The `manage_trips` permission ("Manage tours") is back, given to every role that edits the website's pages. Guests ask through the contact form, so `create_trip_booking` can no longer be called from the website |
 | `…_form_safeguards.sql` | **Safeguards for the public forms**: hourly limits per visitor on bookings, messages, reviews and photo uploads (`limit_requests`, `request_log`); photos go in a folder given out by `start_upload()`; bookings keep the name and phone they were sent with (`contact_name`, `contact_phone`) and an existing customer's record only changes for the signed-in owner of its email; the same request sent twice in 10 minutes is one booking; checks on pick-up time, rental length and phone. **Deploy the website before applying it.** |
+| `…_follow_rental_terms.sql` | **The Rental Terms** (`frontend/src/content/legal.ts`), section numbers in brackets: why a booking is cancelled (`bookings.cancellation_kind`) decides what goes back. The customer cancels: 20% of the total is kept (4.2, `settings.cancellation_fee_rate`), never less than the down payment (4.1). No-show or balance unpaid: nothing goes back (4.3, 3.1 B d), with an exception staff can record (4.3 d). The company cancels: everything goes back. A rental starts only once its balance is paid (3.1 B c, error `balance_due`). Rentals of one month or longer are not booked online (3.2, error `long_term`). Approved changes and extensions go through `change_booking` and are logged in `booking_changes`; their charges are in `bookings.extra_charges` (4.4, 7.2). `bookings.terms_accepted_at` keeps when the customer agreed (22). **Apply it before the website version that uses it goes live** |
 
 **New tables and functions need grants.** Add `grant …` statements for them in the same migration, as
 in `…_table_privileges.sql`; row-level security then decides which rows each role sees.
@@ -102,8 +103,11 @@ Declining a paid booking (signed-in staff whose role has `bookings`; the website
 
 | Function | What it does |
 | --- | --- |
-| `booking_refund_quote(booking_id)` | What a refund would send back: the amount paid (the down payment for "Pay at pick-up"), the method, the gateway and its payment id |
-| `refund_booking(booking_id, reason, refund_ref)` | Marks the payment `refunded` (`refund_ref` null = refunded by hand), cancels the booking with the reason, and emails the customer |
+| `booking_refund_quote(booking_id, kind)` | What a refund would send back, by why it is cancelled (`customer`, `company`, `no_show`, `balance_unpaid`, or `exception` after a no-show), the amount paid (the down payment for "Pay at pick-up"), the method, the gateway and its payment id |
+| `refund_booking(booking_id, reason, refund_ref, kind)` | Cancels the booking with the reason and `kind`, marks the payment `refunded` when something goes back (`refund_ref` null = refunded by hand), and emails the customer |
+| `refund_no_show(booking_id, amount, reason, refund_ref)` | Records a refund after a no-show, at the company's discretion |
+| `change_booking(booking_id, vehicle_id, pickup_date, pickup_time, return_date, return_time, charge, note)` | An approved change or extension. Its charge joins the balance, or is due on its own when the booking is already paid in full |
+| `receive_change_charge(change_id)` | Staff received a charge that was due on its own |
 
 Paying by the company's own QR code (a method with a picture in `payment_options`):
 

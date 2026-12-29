@@ -153,7 +153,7 @@ export function BookingSummary({
                     <div>
                       <p>{trip?.line ?? t.vehicleLine}</p>
                       {(!trip || data.days !== null) && (
-                        <p className="text-sm text-muted">{t.rate(formatCurrency(data.dailyRate!), days!)}</p>
+                        <p className="text-sm text-muted">{t.rate(formatCurrency(data.dailyRate!), (data.pricedDays ?? days)!)}</p>
                       )}
                     </div>
                     <p className="font-medium">{formatCurrency(data.vehicleTotal!)}</p>
@@ -162,7 +162,7 @@ export function BookingSummary({
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <p>{t.driverLine}</p>
-                        <p className="text-sm text-muted">{t.rate(formatCurrency(data.driverRate), days!)}</p>
+                        <p className="text-sm text-muted">{t.rate(formatCurrency(data.driverRate), (data.pricedDays ?? days)!)}</p>
                       </div>
                       <p className="font-medium">{formatCurrency(data.driverTotal)}</p>
                     </div>
@@ -175,6 +175,12 @@ export function BookingSummary({
                           <p className="font-medium">{formatCurrency(line.fee)}</p>
                         </div>
                       ),
+                  )}
+                  {!!data.extraCharges && (
+                    <div className="flex items-start justify-between gap-4">
+                      <p>{t.extraCharges}</p>
+                      <p className="font-medium">{formatCurrency(data.extraCharges)}</p>
+                    </div>
                   )}
                   <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
                     <p className="text-lg font-semibold">{t.total}</p>
@@ -210,6 +216,12 @@ export function BookingSummary({
                           className={cn("shrink-0 justify-items-end text-right", totalChange)}
                         />
                       </div>
+                    </div>
+                  )}
+                  {!!data.stillDue && (
+                    <div className="flex items-start justify-between gap-4 rounded-md bg-surface-muted p-3">
+                      <p>{t.stillDue}</p>
+                      <p className="font-medium">{formatCurrency(data.stillDue)}</p>
                     </div>
                   )}
                   {data.deliveryNote && <p className="text-sm text-muted">{data.deliveryNote}</p>}

@@ -115,6 +115,8 @@ const BOOKING_EMAILS: Record<
         ...b,
         cancelledBy: (row.payload.by as EmailBooking["cancelledBy"]) ?? "staff",
         refund: (row.payload.refund as number | null | undefined) ?? null,
+        cancellationKind: (row.payload.kind as EmailBooking["cancellationKind"]) ?? null,
+        staffReason: (row.payload.reason as string | null | undefined) ?? null,
       }),
   },
   staff_booking_cancelled: { to: "staff", render: (b, d) => staffBookingCancelledEmail(b, { bookingId: d.booking.id }) },

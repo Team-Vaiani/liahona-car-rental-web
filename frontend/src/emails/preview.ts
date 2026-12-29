@@ -109,7 +109,7 @@ export const EMAIL_PREVIEWS = [
   {
     id: "bookingCancelled",
     to: SAMPLE_CUSTOMER_EMAIL,
-    render: () => bookingCancelledEmail({ ...SAMPLE, cancelledBy: "staff", refund: SAMPLE.total }),
+    render: () => bookingCancelledEmail({ ...SAMPLE, cancelledBy: "staff", cancellationKind: "company", staffReason: "We have no vehicle available for your date.", refund: SAMPLE.total }),
   },
   {
     id: "staffBookingCancelled",

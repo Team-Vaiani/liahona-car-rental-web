@@ -2,6 +2,7 @@ import type { ImageAsset } from "@/assets/config";
 import type {
   ActivityType,
   BookingStatus,
+  CancellationKind,
   ContactType,
   DocumentStatus,
   LeadSource,
@@ -14,7 +15,7 @@ import type {
   VehicleStatus,
 } from "@/lib/constants";
 import { knownPermissions } from "@/lib/constants";
-import type { Activity, Booking, ContactDetail, Customer, Lead, Payment, RentalPhoto, Review, Role, Task, TourKind, User, Vehicle, VehicleTag } from "@/types";
+import type { Activity, Booking, BookingChange, ContactDetail, Customer, Lead, Payment, RentalPhoto, Review, Role, Task, TourKind, User, Vehicle, VehicleTag } from "@/types";
 import type { GeoPoint } from "@/lib/delivery";
 import { isTagColor } from "@/lib/vehicle-tags";
 
@@ -250,6 +251,10 @@ export interface BookingRow {
   /** Added by …_form_safeguards.sql: the name and phone the booking was sent with. */
   contact_name?: string | null;
   contact_phone?: string | null;
+  /** Added by …_follow_rental_terms.sql. */
+  extra_charges?: number;
+  terms_accepted_at?: string | null;
+  cancellation_kind?: CancellationKind | null;
   created_at: string;
   updated_at: string;
 }
@@ -290,6 +295,7 @@ export const toBooking = (row: BookingRow, paymentId: string | null): Booking =>
   collectionFee: row.collection_fee ?? 0,
   pickupPoint: pin(row.pickup_lat, row.pickup_lng),
   returnPoint: pin(row.return_lat, row.return_lng),
+  extraCharges: row.extra_charges ?? 0,
   total: row.total,
   status: row.status,
   documents: null,
@@ -304,8 +310,33 @@ export const toBooking = (row: BookingRow, paymentId: string | null): Booking =>
   notes: row.notes,
   contactName: row.contact_name ?? null,
   contactPhone: row.contact_phone ?? null,
+  cancellationKind: row.cancellation_kind ?? null,
+  termsAcceptedAt: row.terms_accepted_at ?? null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+});
+
+export interface BookingChangeRow {
+  id: string;
+  old_vehicle_id: string | null;
+  new_vehicle_id: string | null;
+  new_pickup: string;
+  new_return: string;
+  charge: number;
+  charge_status: BookingChange["chargeStatus"];
+  note: string;
+  created_at: string;
+}
+
+export const toBookingChange = (row: BookingChangeRow): BookingChange => ({
+  id: row.id,
+  vehicleChanged: row.old_vehicle_id !== row.new_vehicle_id,
+  newPickup: row.new_pickup.slice(0, 16),
+  newReturn: row.new_return.slice(0, 16),
+  charge: row.charge,
+  chargeStatus: row.charge_status,
+  note: row.note,
+  createdAt: row.created_at,
 });
 
 export interface TaskRow {

@@ -12,6 +12,13 @@ export function addDaysISO(iso: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Adds calendar months; a day the month does not have becomes its last (31 Jan + 1 = 28 Feb), as in the database. */
+export function addMonthsISO(iso: string, months: number): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay))).toISOString().slice(0, 10);
+}
+
 /** Converts a Manila date + "HH:mm" time to a timestamp (ms). */
 export function toTimestamp(date: string, time: string): number {
   return Date.parse(`${date}T${time}:00${BUSINESS_UTC_OFFSET}`);

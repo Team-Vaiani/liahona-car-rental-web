@@ -3,6 +3,7 @@ import { content } from "@/content";
 import { OUTSIDE_AREA, type DeliveryQuote, type GeoPoint } from "@/lib/delivery";
 import { MAPS_API_KEY } from "@/lib/maps";
 import { splitDownPayment, type Quote } from "@/lib/pricing";
+import { countRentalDays } from "@/lib/rental";
 import type { Vehicle } from "@/types";
 import type { FlowState } from "./flow-store";
 
@@ -26,6 +27,8 @@ export interface SummaryData {
   pickup: TripPoint | null;
   returnTrip: TripPoint | null;
   days: number | null;
+  /** The days in the price, when an approved change made the rental longer or shorter than booked. */
+  pricedDays?: number;
   /** "Vehicle only" or "With a driver", once a vehicle is chosen. */
   option: string | null;
   dailyRate: number | null;
@@ -38,7 +41,11 @@ export interface SummaryData {
   collection: { label: string; fee: number } | null;
   /** Set when a place has no fee yet (outside the areas, or no pin): our team arranges it. */
   deliveryNote: string | null;
+  /** Additional charges of approved changes. */
+  extraCharges?: number;
   total: number | null;
+  /** What is left to pay on a booking whose first price is paid (an additional charge). */
+  stillDue?: number;
   /**
    * "Pay at pick-up": the down payment and the balance left for pick-up. `paidWith` is set once
    * the down payment has been paid (on a saved booking).
@@ -145,7 +152,13 @@ export function summaryFromBooking(
         : null
       : { location: booking.returnLocation, point: booking.returnPoint, date: booking.returnDate ?? undefined, time: booking.returnTime ?? undefined },
     // Only the van hire runs by the day.
-    days: trip && trip.kind !== "hire" ? null : booking.days,
+    days:
+      trip && trip.kind !== "hire"
+        ? null
+        : booking.returnDate && booking.returnTime
+          ? countRentalDays({ ...booking, returnDate: booking.returnDate, returnTime: booking.returnTime })
+          : booking.days,
+    pricedDays: booking.days,
     option: trip ? null : optionLabel(booking.withDriver),
     dailyRate: booking.dailyRate,
     vehicleTotal: booking.vehicleTotal,
@@ -160,11 +173,13 @@ export function summaryFromBooking(
         ? { label: content.delivery.summaryCollection(areaName(booking.returnArea ?? "")), fee: booking.collectionFee }
         : null,
     deliveryNote: deliveryNote([booking.pickupArea, booking.returnArea]),
+    extraCharges: booking.extraCharges,
     total: booking.total,
+    stillDue: payment?.status === "paid" && booking.status !== "cancelled" ? booking.total - payment.amount : 0,
     downPayment: payment?.downPayment
       ? {
           amount: payment.downPayment.amount,
-          balance: booking.total - payment.downPayment.amount,
+          balance: payment.amount - payment.downPayment.amount,
           // Not "paid" yet while staff check a payment made by QR code.
           paidWith: payment.status === "processing" ? null : content.enums.paymentMethod[payment.downPayment.method],
         }

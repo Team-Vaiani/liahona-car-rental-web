@@ -77,7 +77,9 @@ function describeStatus({ booking, payment }: BookingDetails) {
           ? w.subtitleRefunded(formatCurrency(payment.refund.amount))
           : booking.cancellation
             ? w.subtitleCancelledByYou
-            : w.subtitleCancelled,
+            : booking.cancellationKind && booking.cancellationKind !== "company"
+              ? w.subtitleKind[booking.cancellationKind]
+              : w.subtitleCancelled,
         action: null,
         steps: null,
       };

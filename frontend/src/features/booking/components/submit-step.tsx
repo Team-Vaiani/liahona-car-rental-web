@@ -19,6 +19,7 @@ const t = content.booking.submit;
 const ERROR_ACTION_PATH = {
   not_found: stepPath("vehicle"),
   price_changed: stepPath("check"),
+  long_term: "/contact",
   too_many_requests: null,
   unknown: null,
 } as const;
@@ -40,7 +41,7 @@ export function SubmitStep() {
       setShowTermsError(true);
       return;
     }
-    request.submit();
+    request.submit(accepted);
   }
 
   // Any error the page has no specific message for shows the generic one.

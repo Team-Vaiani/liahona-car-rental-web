@@ -225,6 +225,11 @@ test("the customer pays, then staff approve the documents and the booking is con
       `select p.method, p.status, p.gateway from public.payments p join public.bookings b on b.id = p.booking_id where b.reference = '${reference}'`,
     );
     expect(payment).toEqual({ method: "card", status: "paid", gateway: "mock" });
+    // When the customer agreed to the rental terms is kept.
+    const [agreed] = await runSql<{ kept: boolean }>(
+      `select terms_accepted_at is not null as kept from public.bookings where reference = '${reference}'`,
+    );
+    expect(agreed.kept).toBe(true);
   });
 
   await test.step("Staff: paid, so approving the documents confirms it", async () => {
