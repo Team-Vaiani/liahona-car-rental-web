@@ -51,7 +51,7 @@ Open <http://localhost:3000>.
 | `/book/dates` | The six-step booking flow |
 | `/contact` | Contact form (each message becomes a lead in the admin) |
 | `/review` | Leave a review (private; staff choose which ones show on the home page) |
-| `/privacy`, `/terms` | Placeholder Privacy Policy and Rental Terms (linked from the footer, the payment step and the forms). **Replace them before going live.** |
+| `/privacy`, `/terms` | Privacy Policy and Rental Terms (linked from the footer, the payment step and the forms). Built-in text: `src/content/legal.ts` |
 | `/login`, `/signup` | Customer accounts. A signed-in customer is asked whether to fill in their saved details when booking |
 | `/admin` | Admin area (sign in first) |
 | `/styleguide` | Every reusable component in one page (for developers) |
@@ -211,8 +211,8 @@ website without a developer, in five tabs, each saved on its own:
 - **Contact page:** its phone number (the one under "Call us", or its own), opening hours, address, and beside them an
   empty frame, a photo of the office, or a map with the office's pin (needs the Geoapify key, section 8;
   without it the page links to Google Maps).
-- **Privacy Policy** and **Rental terms:** the whole text. Until saved, the pages keep the built-in placeholder and
-  say so.
+- **Privacy Policy** and **Rental terms:** the whole text. Until saved, the pages show the built-in text from
+  `src/content/legal.ts`.
 - **Renter photos:** the home page's renters and guests carousel; each photo is added, shown or hidden on its own.
 
 How it works:
@@ -507,9 +507,8 @@ Decisions made where the brief did not say. Each is easy to change; please check
 - Real colors, fonts, spacing, logo and photos, and final wording. See
   [`docs/DESIGN-HANDOFF.md`](docs/DESIGN-HANDOFF.md).
 - A social-sharing image (`openGraph.images`), and a favicon and app icons in the final brand.
-- Placeholder wording is everywhere in `src/content/index.ts` (about text, terms, phone,
+- Placeholder wording is everywhere in `src/content/index.ts` (about text, phone,
   email, address). It needs the client's real details.
-- Real terms and conditions and a privacy notice (placeholder pages exist and are already linked from the footer, the payment step and the forms).
 
 **To do next (asked for, not built yet):**
 
@@ -519,7 +518,6 @@ Decisions made where the brief did not say. Each is easy to change; please check
 
 **For going live:**
 
-- Replace the placeholder Privacy Policy and Rental Terms with versions approved by the client.
 - A real payment gateway (section 6). Until then, payments are not real.
 - Emails: set up Resend, the Vercel settings and the Supabase hook and Vault secrets
   ([`../EMAILS.md`](../EMAILS.md)). Until then nothing is emailed (the emails wait in Admin → Emails).

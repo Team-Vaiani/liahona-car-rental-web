@@ -15,5 +15,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PrivacyPage() {
   const site = await getSiteContent();
   const page = site.privacy;
-  return <LegalDocument title={page.title} subtitle={page.subtitle} html={page.body} placeholder={!site.edited.privacy} />;
+  return <LegalDocument title={page.title} subtitle={page.subtitle} html={page.body} />;
 }

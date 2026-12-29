@@ -138,24 +138,24 @@ test("the Contact page: hours, address, and a photo or a map beside them", async
   await expectNoA11yViolations(page);
 });
 
-test("the legal pages: the company's own text replaces the placeholder", async ({ page }) => {
+test("the legal pages: text saved in the editor replaces the built-in text", async ({ page }) => {
   await visit(page, "/privacy");
-  await expect(page.getByText(content.legal.notice)).toBeVisible();
+  const builtIn = page.getByRole("heading", { level: 2, name: content.legal.privacy.sections[1].title });
+  await expect(builtIn).toBeVisible();
 
   const panel = await openEditor(page, "privacy");
-  await expect(panel.getByText(w.legal.placeholderNote)).toBeVisible();
   const body = panel.getByRole("textbox", { name: w.legal.bodyLabel });
   await typeInto(page, body, "");
   await panel.getByRole("button", { name: w.editor.heading, exact: true }).click();
   await page.keyboard.type("Who we are");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("Ela's Car Rental, Puerto Princesa City.");
+  await page.keyboard.type("Liahona Tours & Car Rental, Puerto Princesa City.");
   await save(panel, page);
 
   await openSaved(page, "/privacy");
-  await expect(page.getByText(content.legal.notice)).toHaveCount(0);
+  await expect(builtIn).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 2, name: "Who we are" })).toBeVisible();
-  await expect(page.getByText("Ela's Car Rental, Puerto Princesa City.")).toBeVisible();
+  await expect(page.getByText("Liahona Tours & Car Rental, Puerto Princesa City.")).toBeVisible();
   await expectNoA11yViolations(page);
 });
 

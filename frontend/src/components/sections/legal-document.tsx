@@ -1,5 +1,4 @@
-import { Alert, PageHeader, Section } from "@/components/ui";
-import { content } from "@/content";
+import { PageHeader, Section } from "@/components/ui";
 import { RichText } from "./rich-text";
 
 export interface LegalDocumentProps {
@@ -7,22 +6,18 @@ export interface LegalDocumentProps {
   subtitle?: string;
   /** Formatted text from the Website editor: a Heading per section, then its paragraphs and lists. */
   html: string;
-  /** Still the built-in placeholder text: says so beside the title. */
-  placeholder: boolean;
 }
 
 /**
- * A legal page. Wide screens: the title (and, until the company saves its own text in the Website editor,
- * the "placeholder" notice) stay in view on the left while the text runs down the right, each Heading
- * opening on a rule like a ledger, kept to a readable measure.
+ * A legal page. Wide screens: the title stays in view on the left while the text runs down the right, each
+ * Heading opening on a rule like a ledger, kept to a readable measure.
  */
-export function LegalDocument({ title, subtitle, html, placeholder }: LegalDocumentProps) {
+export function LegalDocument({ title, subtitle, html }: LegalDocumentProps) {
   return (
     <Section>
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
         <div className="flex flex-col gap-6 lg:sticky lg:top-28 lg:col-span-4 lg:self-start">
           <PageHeader title={title} description={subtitle || undefined} />
-          {placeholder && <Alert variant="warning" title={content.legal.notice} />}
         </div>
 
         <RichText

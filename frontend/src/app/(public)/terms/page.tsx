@@ -15,5 +15,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function TermsPage() {
   const site = await getSiteContent();
   const page = site.terms;
-  return <LegalDocument title={page.title} subtitle={page.subtitle} html={page.body} placeholder={!site.edited.terms} />;
+  return <LegalDocument title={page.title} subtitle={page.subtitle} html={page.body} />;
 }
