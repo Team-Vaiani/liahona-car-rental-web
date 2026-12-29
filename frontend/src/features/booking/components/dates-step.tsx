@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Controller } from "react-hook-form";
-import { Button, Checkbox, DatePicker, FormField, TimeSelect } from "@/components/ui";
+import { Alert, Button, Checkbox, DatePicker, FormField, TimeSelect } from "@/components/ui";
 import { content } from "@/content";
 import { PlaceInput } from "@/features/shared/place-input";
 import { todayISO } from "@/lib/dates";
@@ -10,6 +11,7 @@ import {
   DEFAULT_PICKUP_TIME,
   DEFAULT_RETURN_TIME,
   defaultRentalDates,
+  isLongTerm,
   parseRentalSearch,
 } from "@/lib/rental";
 import { useBookingFlow } from "../hooks/use-booking-flow";
@@ -19,6 +21,7 @@ import { DeliveryFeeNote } from "./delivery-fee-note";
 import { StepActions, StepHeading, StepSkeleton } from "./step-parts";
 
 const t = content.booking.dates;
+const longTermText = content.booking.submit.errors.long_term;
 
 /** Works out what the form starts with: dates from the link, else saved answers, else defaults. */
 function useInitialValues(): { initial: DatesFormValues; vehicleFromUrl: string | null } | null {
@@ -65,6 +68,7 @@ function DatesForm({ initial, vehicleFromUrl }: { initial: DatesFormValues; vehi
   const { control, register, watch, setValue, formState } = form;
   const { errors } = formState;
   const pickupDate = watch("pickupDate");
+  const longTerm = isLongTerm(watch());
   const sameReturn = watch("sameReturn");
   const pickupPoint = watch("pickupPoint");
   const returnPoint = watch("returnPoint");
@@ -144,6 +148,18 @@ function DatesForm({ initial, vehicleFromUrl }: { initial: DatesFormValues; vehi
           />
         </FormField>
       </div>
+
+      {/* Shown as soon as the dates are a month apart: these are not booked online (Rental Terms 3.2). */}
+      {longTerm && (
+        <Alert variant="info" title={longTermText.title}>
+          {longTermText.body}
+          <p className="mt-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/contact">{longTermText.action}</Link>
+            </Button>
+          </p>
+        </Alert>
+      )}
 
       <StepActions>
         <Button type="submit" size="lg" variant="accent" arrow>

@@ -35,6 +35,8 @@ export type ApiErrorCode =
   | "outranked"
   | "missing_permission"
   | "not_refundable"
+  | "balance_due"
+  | "long_term"
   | "gateway_unavailable"
   | "refund_failed"
   | "email_not_sent"
@@ -65,6 +67,8 @@ const DATABASE_CODES: Partial<Record<ApiErrorCode, number>> = {
   not_found: 404,
   has_bookings: 409,
   invalid_transition: 409,
+  balance_due: 409,
+  long_term: 409,
   not_payable: 409,
   method_unavailable: 409,
   payment_overdue: 409,

@@ -9,7 +9,6 @@ import {
   Button,
   Card,
   CardContent,
-  Checkbox,
   CardHeader,
   CardTitle,
   ChevronLeftIcon,
@@ -31,45 +30,22 @@ import { BOOKING_TRANSITIONS, isPaymentOverdue, paymentDeadline } from "@/lib/bo
 import { ONLINE_PAYMENT_METHODS, type BookingStatus, type OnlinePaymentMethod } from "@/lib/constants";
 import { formatCurrency } from "@/lib/currency";
 import { formatDateTime } from "@/lib/dates";
-import { splitDownPayment } from "@/lib/pricing";
+import { amountOwed, splitDownPayment } from "@/lib/pricing";
 import { useBookingMutations } from "../hooks/use-booking-mutations";
 import { useBooking } from "../hooks/use-bookings";
+import { BookingChanges, ChangeBooking } from "./change-booking";
+import { CancelPaidBooking, NoShowException, RefundDifference } from "./cancel-paid-booking";
+import { QuickReasons } from "./quick-reasons";
 import { BookingStatusBadge, PaymentStatusBadge } from "./booking-status-badge";
 
 const t = content.admin.bookings.detail;
 
 const DOCUMENT_BADGE = { pending: "warning", verified: "success", rejected: "danger" } as const;
 
-/**
- * The common reasons as one-tap picks above a reason box. Picking one fills the box, where staff can still
- * change it, or they type their own from the start.
- */
-function QuickReasons({ reasons, onPick }: { reasons: readonly string[]; onPick: (reason: string) => void }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm font-medium text-muted">{t.quickReasonsLabel}</p>
-      <div className="flex flex-wrap gap-2">
-        {reasons.map((reason) => (
-          <Button
-            key={reason}
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-auto py-1.5 text-left whitespace-normal"
-            onClick={() => onPick(reason)}
-          >
-            {reason}
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function BookingDetail({ id }: { id: string }) {
   const router = useRouter();
   const query = useBooking(id);
-  const { changeStatus, markPaid, markBookingPaid, reviewDocuments, refund, remove } = useBookingMutations();
+  const { changeStatus, markPaid, markBookingPaid, receiveExtra, reviewDocuments, remove } = useBookingMutations();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   /** "Mark as paid in full": how it was paid, while the dialog is open. */
@@ -78,11 +54,11 @@ export function BookingDetail({ id }: { id: string }) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [showReasonError, setShowReasonError] = useState(false);
-  /** "Decline and refund": the dialog, the reason for the customer, and refunding by hand. */
-  const [refunding, setRefunding] = useState(false);
-  const [refundReason, setRefundReason] = useState("");
-  const [refundByHand, setRefundByHand] = useState(false);
-  const [showRefundReasonError, setShowRefundReasonError] = useState(false);
+  /** The dialogs in ./cancel-paid-booking.tsx and ./change-booking.tsx. */
+  const [cancelling, setCancelling] = useState(false);
+  const [excepting, setExcepting] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [refundingDifference, setRefundingDifference] = useState(false);
   const { can } = useAuth();
   // "Review bookings" opens this page; every action on it needs "Manage bookings".
   const canManage = can("manage_bookings");
@@ -122,33 +98,33 @@ export function BookingDetail({ id }: { id: string }) {
   const checked = booking.documents || booking.documentsStatus ? true : false;
   const noDocuments = checked && !booking.documents;
   const d = noDocuments ? { ...t.documents, ...t.bookingCheck } : t.documents;
-  // A checked booking is confirmed only when the customer pays, never with the status buttons.
-  const nextStatuses = BOOKING_TRANSITIONS[booking.status].filter((status) => !(checked && status === "confirmed"));
-  const deadline = paymentDeadline(booking);
-  const canReview = booking.status === "pending" && documentsStatus === "pending";
   /** Waiting for payment: before or after the document check. */
   const payable = booking.status === "pending" || booking.status === "approved";
-  // The customer paid by the company's QR code and is waiting for staff to check it.
-  const reported = payable && payment?.status === "processing" ? payment : null;
-  // Money that can be sent back: paid online or by hand, or reported by the customer.
+  // Money the company already has: paid online or by hand, a down payment, or reported by the customer.
   const refundable =
     (payable || booking.status === "confirmed") &&
     payment !== null &&
-    (payment.status === "paid" || payment.status === "pending" || payment.status === "processing");
-  const refundAmount = payment
-    ? payment.status !== "paid" && payment.downPayment
-      ? payment.downPayment.amount
-      : payment.amount
-    : 0;
-  const refundMethod = payment ? content.enums.paymentMethod[payment.downPayment?.method ?? payment.method] : "";
+    (payment.status === "paid" || payment.status === "processing" || (payment.status === "pending" && !!payment.downPayment));
+  // A checked booking is confirmed only when the customer pays, never with the status buttons.
+  const nextStatuses = BOOKING_TRANSITIONS[booking.status].filter(
+    // One with a payment is cancelled in its own dialog, where the reason decides the refund.
+    (status) => !(checked && status === "confirmed") && !(status === "cancelled" && refundable),
+  );
+  // Rental Terms 3.1 B (c): the balance is paid before the vehicle is released.
+  const balanceDue = booking.status === "confirmed" && payment !== null && payment.status !== "paid";
+  const changeable = !booking.trip && (booking.status === "confirmed" || booking.status === "active");
+  const owed = amountOwed(booking, payment);
+  const canExcept = booking.status === "cancelled" && booking.cancellationKind === "no_show" && payment !== null && payment.status !== "refunded";
+  const deadline = paymentDeadline(booking);
+  const canReview = booking.status === "pending" && documentsStatus === "pending";
+  // The customer paid by the company's QR code and is waiting for staff to check it.
+  const reported = payable && payment?.status === "processing" ? payment : null;
   // Money the customer paid that deleting the booking would not send back.
   const unrefunded =
     payment !== null &&
     (payment.status === "paid" ||
       payment.status === "processing" ||
       (payment.status === "pending" && !!payment.downPayment));
-  // Only payments taken through PayMongo are refunded through it; the rest are refunded by hand.
-  const onlyByHand = !payment?.gateway;
   const reportedWith: OnlinePaymentMethod | null = reported
     ? reported.method === "pay_at_pickup"
       ? (reported.downPayment?.method ?? null)
@@ -166,23 +142,6 @@ export function BookingDetail({ id }: { id: string }) {
         onSuccess: () => {
           setRejecting(false);
           setReason("");
-        },
-      },
-    );
-  }
-
-  function submitRefund() {
-    if (!refundReason.trim()) {
-      setShowRefundReasonError(true);
-      return;
-    }
-    refund.mutate(
-      { id: booking.id, reason: refundReason.trim(), byHand: onlyByHand || refundByHand },
-      {
-        onSuccess: () => {
-          setRefunding(false);
-          setRefundReason("");
-          setRefundByHand(false);
         },
       },
     );
@@ -263,6 +222,10 @@ export function BookingDetail({ id }: { id: string }) {
 
           <BookingSummary data={summaryFromBooking(details)} pins />
           <p className="text-sm text-muted">{t.priceNote}</p>
+          {booking.termsAcceptedAt && (
+            <p className="text-sm text-muted">{t.termsAccepted(formatDateTime(booking.termsAcceptedAt))}</p>
+          )}
+          <BookingChanges bookingId={booking.id} />
 
           <Card as="section" aria-labelledby="notes-heading">
             <CardHeader>
@@ -334,9 +297,48 @@ export function BookingDetail({ id }: { id: string }) {
                 </div>
               )}
               {canManage && refundable && (
-                <Button variant="danger" onClick={() => setRefunding(true)}>
+                <Button variant="danger" className="order-last" onClick={() => setCancelling(true)}>
                   {booking.status === "confirmed" ? t.refund.cancelButton : t.refund.declineButton}
                 </Button>
+              )}
+              {canManage && changeable && (
+                <Button variant="outline" onClick={() => setChanging(true)}>
+                  {booking.status === "active" ? t.change.extendButton : t.change.button}
+                </Button>
+              )}
+              {canManage && canExcept && (
+                <Button variant="outline" onClick={() => setExcepting(true)}>
+                  {t.refund.exceptionButton}
+                </Button>
+              )}
+              {booking.status === "cancelled" && booking.cancellationKind && (
+                <div className="flex flex-col gap-1 rounded-md bg-surface-muted p-3 text-sm">
+                  <p className="font-medium">{t.cancelledBecause}</p>
+                  <p>{t.refund.kinds[booking.cancellationKind].label}</p>
+                </div>
+              )}
+              {balanceDue && <p className="text-sm font-medium">{t.balanceFirst}</p>}
+              {owed !== 0 && (
+                <div className="flex flex-col gap-2 rounded-md bg-surface-muted p-3 text-sm">
+                  <p className="font-medium">
+                    {owed > 0 ? t.extraDue(formatCurrency(owed)) : t.overpaid(formatCurrency(-owed))}
+                  </p>
+                  {canManage && owed > 0 && (
+                    <Button
+                      variant="outline"
+                      className="h-auto whitespace-normal"
+                      loading={receiveExtra.isPending}
+                      onClick={() => receiveExtra.mutate({ id: booking.id, amount: owed })}
+                    >
+                      {t.receiveExtra(formatCurrency(owed))}
+                    </Button>
+                  )}
+                  {canManage && owed < 0 && (
+                    <Button variant="outline" onClick={() => setRefundingDifference(true)}>
+                      {t.difference.button}
+                    </Button>
+                  )}
+                </div>
               )}
               {booking.cancellation && (
                 <div className="flex flex-col gap-1 rounded-md bg-surface-muted p-3 text-sm">
@@ -348,7 +350,7 @@ export function BookingDetail({ id }: { id: string }) {
                   </p>
                 </div>
               )}
-              {nextStatuses.length === 0 ? (
+              {nextStatuses.length === 0 && !refundable ? (
                 <p className="text-sm text-muted">{t.finalStatus}</p>
               ) : (
                 canManage && (
@@ -358,7 +360,7 @@ export function BookingDetail({ id }: { id: string }) {
                       key={status}
                       variant={status === "cancelled" ? "outline" : "primary"}
                       loading={changeStatus.isPending && changeStatus.variables?.status === status}
-                      disabled={changeStatus.isPending}
+                      disabled={changeStatus.isPending || (status === "active" && balanceDue)}
                       onClick={() => move(status)}
                     >
                       {actions[status]}
@@ -547,54 +549,10 @@ export function BookingDetail({ id }: { id: string }) {
         }
       />
 
-      <Modal
-        open={refunding}
-        onOpenChange={(open) => {
-          setRefunding(open);
-          setShowRefundReasonError(false);
-          if (!open) refund.reset();
-        }}
-        title={t.refund.title(booking.reference)}
-        description={
-          onlyByHand || refundByHand
-            ? t.refund.descriptionByHand(formatCurrency(refundAmount), refundMethod)
-            : t.refund.description(formatCurrency(refundAmount), refundMethod)
-        }
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setRefunding(false)}>
-              {t.refund.keep}
-            </Button>
-            <Button variant="danger" loading={refund.isPending} onClick={submitRefund}>
-              {onlyByHand || refundByHand ? t.refund.confirmByHand : t.refund.confirm}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <QuickReasons reasons={t.quickReasons.decline} onPick={(picked) => setRefundReason(picked)} />
-          <FormField
-            label={t.refund.reasonLabel}
-            required
-            hint={t.refund.reasonHint}
-            error={showRefundReasonError && !refundReason.trim() ? t.refund.reasonRequired : undefined}
-          >
-            <Textarea value={refundReason} onChange={(e) => setRefundReason(e.target.value)} />
-          </FormField>
-          {!onlyByHand && (
-            <Checkbox
-              label={t.refund.byHandOption}
-              checked={refundByHand}
-              onChange={(e) => setRefundByHand(e.target.checked)}
-            />
-          )}
-          {refund.isError && (
-            <Alert variant="danger" title={t.refund.failed(refund.error.message)}>
-              {t.refund.failedHint}
-            </Alert>
-          )}
-        </div>
-      </Modal>
+      {cancelling && <CancelPaidBooking details={details} onClose={() => setCancelling(false)} />}
+      {excepting && <NoShowException details={details} onClose={() => setExcepting(false)} />}
+      {refundingDifference && <RefundDifference details={details} onClose={() => setRefundingDifference(false)} />}
+      {changing && <ChangeBooking details={details} onClose={() => setChanging(false)} />}
 
       <ConfirmModal
         open={confirmingCancel}

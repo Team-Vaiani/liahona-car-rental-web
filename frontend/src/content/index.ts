@@ -5,7 +5,7 @@
  */
 import { PAYMENT_DEADLINE_HOURS } from "../lib/booking-status";
 import type { VehicleCategory } from "../lib/constants";
-import { DOWN_PAYMENT_RATE } from "../lib/pricing";
+import { CANCELLATION_FEE_RATE, DOWN_PAYMENT_RATE } from "../lib/pricing";
 import { PRIVACY_POLICY, RENTAL_TERMS } from "./legal";
 
 /** The terms checkbox is a sentence with a link in it, so the sentence is kept in two parts. */
@@ -165,7 +165,7 @@ export const content = {
     returnBeforePickup: "Return must be after pick-up.",
     pickupPassed: "That time has already passed today. Choose a later time.",
     tooFarAhead: "Choose a pick-up date within the next two years.",
-    rentalTooLong: "Rentals can be up to a year long. Please contact us for longer.",
+    longTerm: "Please contact us for rentals of one month or longer.",
     consent: "Please tick this box to continue.",
     passwordShort: "Use at least 8 characters.",
     code: "Enter the 6-digit code.",
@@ -868,6 +868,16 @@ export const content = {
         full: { label: "Pay in Full" },
       },
       planError: "Please choose a payment option.",
+      /** The cancellation rules of the Rental Terms (3.1, 4.1 to 4.3), shown beside the payment choices. */
+      cancellation: {
+        title: "If You Cancel",
+        downPayment: `If you pay the ${DOWN_PAYMENT_RATE * 100}% down payment, it is non-refundable.`,
+        full: (fee: string, refund: string) =>
+          `If you pay in full, a cancellation fee of ${CANCELLATION_FEE_RATE * 100}% of the total (${fee}) applies. The remaining ${refund} is refundable.`,
+        noShow: "If you do not come at the agreed time without telling us, all payments are non-refundable.",
+        balance: "With a down payment, the rest must be paid before the vehicle is released to you.",
+        note: "Subject to the rental agreement and applicable law.",
+      },
       /** The two choices shown as squares side by side. */
       planTile: {
         dueNow: "Due Now",
@@ -994,6 +1004,11 @@ export const content = {
           body: "The daily rate changed while you were booking. Please check the new total.",
           action: "Check Your Booking",
         },
+        long_term: {
+          title: "Rentals of One Month or Longer",
+          body: "These need a security deposit and a long-term rental agreement. Please contact us to arrange yours.",
+          action: "Contact Us",
+        },
         not_found: {
           title: "We Could Not Find That Vehicle",
           body: "Please choose a vehicle again.",
@@ -1078,6 +1093,9 @@ export const content = {
       rate: (rate: string, days: number) => `${rate} × ${days} ${days === 1 ? "day" : "days"}`,
       vehicleLine: "Vehicle Rental",
       driverLine: "Driver",
+      extraCharges: "Approved Changes",
+      stillDue: "Still Due",
+      toRefund: "To Be Refunded",
       option: "Rental Option",
       total: "Total",
       downPayment: `Down Payment (${DOWN_PAYMENT_RATE * 100}%)`,
@@ -1113,6 +1131,11 @@ export const content = {
         "Thank you for paying. Our team checks your payment (and your documents, if they have not yet), then confirms your booking.",
       subtitleCancelled: "This booking was cancelled. Please contact us if you have questions.",
       subtitleCancelledByYou: "You cancelled this booking. Nothing was charged.",
+      subtitleKind: {
+        customer: "This booking was cancelled as you asked. Under our rental terms, the 20% down payment is non-refundable.",
+        no_show: "This booking was cancelled because you did not come at the agreed pick-up time. Under our rental terms, payments are non-refundable after a no-show.",
+        balance_unpaid: "This booking was cancelled because the balance was not paid before pick-up. Under our rental terms, the down payment is non-refundable.",
+      },
       subtitleRefunded: (amount: string) =>
         `This booking was cancelled and ${amount} was refunded to you. A refund can take a few days to show in your account.`,
       payNow: "Pay Now",
@@ -1337,6 +1360,14 @@ export const content = {
       subject: (reference: string) => `Booking cancelled: ${reference}`,
       heading: "Your Booking Is Cancelled",
       introCustomer: "As you asked, we cancelled your booking. Nothing was charged.",
+      /** By why staff cancelled a booking that had a payment (Rental Terms 3.1, 4.1 to 4.3). */
+      introKind: {
+        customerRefund: "As you asked, we cancelled your booking. Under our rental terms, a cancellation fee of 20% of the total rental amount applies.",
+        customer: "As you asked, we cancelled your booking. Under our rental terms, the 20% down payment is non-refundable.",
+        no_show: "We cancelled your booking because you did not come at the agreed pick-up time. Under our rental terms, payments are non-refundable after a no-show.",
+        balance_unpaid: "We cancelled your booking because the balance was not paid before pick-up. Under our rental terms, the down payment is non-refundable.",
+      },
+      reasonTitle: "Reason",
       introStaff: "Your booking was cancelled by our team. If you did not expect this, please call or reply to this email.",
       refund: (amount: string) =>
         `We refunded ${amount} to the card or wallet you paid with. A refund can take a few days (for cards, up to a few weeks) to show in your account.`,
@@ -1863,7 +1894,7 @@ export const content = {
           downPaymentDone: "Down payment marked as received",
         },
         statusChanged: "Booking status updated",
-        priceNote: "These are the prices this booking was made at.",
+        priceNote: "This booking keeps its own prices when the daily rates change.",
         nextStep: "Next step",
         finalStatus: "This booking is final. Its status cannot change.",
         cancelledByCustomer: "Cancelled by the customer",
@@ -1881,25 +1912,106 @@ export const content = {
           completed: "Complete trip",
           cancelled: "Cancel booking",
         },
-        /** Declining (or cancelling) a paid booking and sending the money back. */
+        /** Cancelling a booking that has a payment: the reason decides the refund, as the Rental Terms say. */
         refund: {
           declineButton: "Decline and refund",
-          cancelButton: "Cancel and refund",
-          title: (reference: string) => `Decline ${reference} and refund the customer?`,
+          cancelButton: "Cancel booking",
+          title: (reference: string) => `Cancel ${reference}?`,
+          kindLabel: "Why is it cancelled?",
+          kindRequired: "Please choose why.",
+          kinds: {
+            customer: { label: "The customer asked to cancel", description: "The 20% down payment or cancellation fee is kept (Rental Terms 4.1 and 4.2)." },
+            company: { label: "We cannot accept or provide it", description: "Everything the customer paid goes back." },
+            no_show: { label: "No-show", description: "The customer did not come and did not tell us. Nothing is refunded (4.3)." },
+            balance_unpaid: { label: "The balance was not paid at pick-up", description: "The down payment is kept (3.1, Option B)." },
+          },
+          /** Filled in for you, except when the company cancels (the customer is emailed that reason). */
+          defaultReason: {
+            customer: "The customer asked to cancel.",
+            company: "",
+            no_show: "The customer did not come at the agreed pick-up time.",
+            balance_unpaid: "The balance was not paid before the vehicle was released.",
+          },
           description: (amount: string, method: string) =>
-            `${amount} goes back to the customer's ${method} through PayMongo, and the booking is cancelled. The customer is emailed your reason. This cannot be undone.`,
+            `${amount} goes back to the customer's ${method} through PayMongo, and the booking is cancelled. This cannot be undone.`,
           descriptionByHand: (amount: string, method: string) =>
-            `This payment (${amount}, ${method}) was not made through PayMongo. Send the money back yourself, then record it here. The booking is cancelled and the customer is emailed your reason.`,
+            `Send ${amount} back to the customer yourself (they paid with ${method}), then record it here. The booking is cancelled. This cannot be undone.`,
+          descriptionNone: "Nothing goes back to the customer, and the booking is cancelled. This cannot be undone.",
+          kept: (amount: string) => `${amount} is kept.`,
+          quoteError: "We could not work out the refund. Close this and try again.",
+          exceptionButton: "Refund as an exception",
+          exceptionTitle: (reference: string) => `Refund ${reference} after a no-show?`,
+          exceptionDescription: (paid: string) =>
+            `The Rental Terms refund nothing after a no-show, but you can make an exception. The customer paid ${paid}. The booking stays cancelled.`,
+          exceptionAmount: "Amount to refund, in pesos",
+          exceptionAmountError: (paid: string) => `Enter an amount up to ${paid}.`,
+          exceptionByHand: "This was not paid through PayMongo. Send the money back yourself first.",
+          exceptionConfirm: "Record the refund",
+          exceptionDone: "Refund recorded",
+          noteLabel: "Reason, for your records",
           reasonLabel: "Reason for the customer",
           reasonHint: "For example: We could not verify your driver's license.",
           reasonRequired: "Please give a reason.",
           confirm: "Refund and Cancel",
+          confirmNone: "Cancel Without Refund",
           confirmByHand: "I have refunded it. Cancel the booking",
           byHandOption: "I will refund the customer myself (record the refund without PayMongo)",
           failed: (message: string) => `PayMongo did not refund it: ${message}`,
           failedHint: "Nothing was changed. Try again, or refund the customer yourself and tick the box above.",
           keep: "Keep booking",
-          done: "Booking cancelled and refunded",
+          done: "Booking cancelled",
+        },
+        balanceFirst: "The balance must be received before the vehicle is released. Mark the payment as received first.",
+        extraDue: (amount: string) => `The booking changed after it was paid. ${amount} is still due.`,
+        receiveExtra: (amount: string) => `Mark ${amount} as received`,
+        overpaid: (amount: string) => `The booking changed after it was paid. ${amount} goes back to the customer.`,
+        /** Sending back what was paid above the new price. The booking goes on. */
+        difference: {
+          button: "Refund the difference",
+          title: (amount: string) => `Refund ${amount}?`,
+          description: (amount: string, method: string) =>
+            `${amount} goes back to the customer's ${method} through PayMongo. The booking goes on. This cannot be undone.`,
+          descriptionByHand: (amount: string) =>
+            `Send ${amount} back to the customer yourself, then record it here. The booking goes on.`,
+          confirm: "Refund the Difference",
+          confirmByHand: "I Have Refunded It",
+          reason: "The booking changed and costs less.",
+        },
+        termsAccepted: (when: string) => `The customer agreed to the rental terms on ${when}.`,
+        cancelledBecause: "Why it was cancelled",
+        /** Changing a confirmed booking, or extending a rental under way (Rental Terms 4.4 and 7.2). */
+        change: {
+          button: "Change booking",
+          extendButton: "Extend or change return",
+          title: (reference: string) => `Change ${reference}`,
+          description: "Use this once you have approved the customer's request. Check that the vehicle is free on these dates first.",
+          vehicle: "Vehicle",
+          pickupDate: "Pick-up date",
+          pickupTime: "Pick-up time",
+          returnDate: "Return date",
+          returnTime: "Return time",
+          charge: "Other additional charge, in pesos",
+          chargeHint: "Anything else you agreed with the customer. Leave 0 for none.",
+          days: (before: number, now: number) => `${now} ${now === 1 ? "day" : "days"} instead of ${before}.`,
+          newTotal: (total: string, before: string) => `New total: ${total} (was ${before}).`,
+          sameTotal: (total: string) => `The total stays ${total}.`,
+          toRefund: (amount: string) => `The customer already paid more, so ${amount} goes back to them.`,
+          rate: (rate: string, before: string) => `This vehicle is ${rate} a day instead of ${before}.`,
+          keepRate: (rate: string) => `Keep the booked rate of ${rate} a day (no extra cost for this vehicle)`,
+          chargeInvalid: "Enter a whole number of pesos, 0 or more.",
+          longTerm:
+            "This makes the rental one month or longer. The Rental Terms (3.2) then need a security deposit of one month's rental fee and a long-term rental agreement. Arrange both with the customer.",
+          note: "Note, for your records (optional)",
+          unchanged: "Change a date, a time or the vehicle first.",
+          save: "Save change",
+          done: "Booking changed. Tell the customer it is approved.",
+          historyTitle: "Approved Changes",
+          newVehicle: "Vehicle changed",
+          period: (from: string, to: string) => `${from} to ${to}`,
+          priceLine: (amount: string) => `Price: ${amount}`,
+          chargeLine: (amount: string) => `Additional charge: ${amount}`,
+          samePrice: "Same price",
+          received: "Payment marked as received",
         },
         /** Removing a test, spam or fraudulent booking for good. */
         delete: {

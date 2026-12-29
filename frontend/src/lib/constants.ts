@@ -92,6 +92,14 @@ export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 export const PAYMENT_STATUSES = ["pending", "processing", "paid", "failed", "refunded"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
+/**
+ * Why a booking with a payment is cancelled, which decides what goes back to the customer under the Rental
+ * Terms: the customer cancels (4.1, 4.2), the company does (4.5), a no-show (4.3), or the balance was not paid
+ * before release (3.1 B d). The database works out the amount (booking_refund_quote).
+ */
+export const CANCELLATION_KINDS = ["customer", "company", "no_show", "balance_unpaid"] as const;
+export type CancellationKind = (typeof CANCELLATION_KINDS)[number];
+
 export const CONTACT_TYPES = ["phone", "email"] as const;
 export type ContactType = (typeof CONTACT_TYPES)[number];
 

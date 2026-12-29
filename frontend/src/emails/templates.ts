@@ -1,6 +1,7 @@
 import { content } from "@/content";
 import { formatPhp } from "@/lib/currency";
 import { formatDateLong, formatDateTime, formatTime12h } from "@/lib/dates";
+import type { CancellationKind } from "@/lib/constants";
 import { DOWN_PAYMENT_RATE } from "@/lib/pricing";
 import { SITE_URL } from "@/lib/site";
 import { renderEmail, type RenderedEmail, type SummaryRow } from "./layout";
@@ -40,6 +41,9 @@ export interface EmailBooking {
   /** Who cancelled the booking, and the customer's reason. */
   cancelledBy?: "customer" | "staff" | "system" | null;
   cancellationReason?: string | null;
+  /** Why staff cancelled a booking that had a payment, and (company only) the reason they gave. */
+  cancellationKind?: CancellationKind | null;
+  staffReason?: string | null;
   /** Money sent back to the customer when the booking was declined. */
   refund?: number | null;
 }
@@ -230,8 +234,13 @@ export function staffPaymentReportedEmail(
 /** To the customer, when the booking is cancelled (by them, by staff, or for not paying in time). */
 export function bookingCancelledEmail(booking: EmailBooking): RenderedEmail {
   const e = t.bookingCancelled;
+  const kind = booking.cancellationKind;
   const intro =
-    booking.cancelledBy === "customer" ? e.introCustomer : booking.cancelledBy === "system" ? e.introOverdue : e.introStaff;
+    kind === "customer" && booking.refund
+      ? e.introKind.customerRefund
+      : kind && kind !== "company"
+        ? e.introKind[kind]
+        : booking.cancelledBy === "customer" ? e.introCustomer : booking.cancelledBy === "system" ? e.introOverdue : e.introStaff;
   const refund = booking.refund ? [e.refund(money(booking.refund))] : [];
   return renderEmail({
     subject: e.subject(booking.reference),
@@ -239,6 +248,7 @@ export function bookingCancelledEmail(booking: EmailBooking): RenderedEmail {
     heading: e.heading,
     greeting: t.greeting(firstName(booking.customerName)),
     intro: [intro, ...refund],
+    notice: booking.staffReason ? { title: e.reasonTitle, body: booking.staffReason } : undefined,
     summary: summary(booking),
     outro: [e.outro],
     button: { label: e.button, url: `${SITE_URL}/book/dates` },

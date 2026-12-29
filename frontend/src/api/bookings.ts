@@ -45,6 +45,8 @@ export interface CreateBookingInput {
   documents: BookingDocuments | null;
   /** The total the visitor was shown. If the price is different now, nothing is booked. */
   expectedTotal: number;
+  /** The customer ticked "I agree to the rental terms": the database keeps when. */
+  termsAccepted: boolean;
 }
 
 export interface BookingDetails {
@@ -142,6 +144,7 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingD
       pickup_lng: pointFromText(input.pickupPoint)?.lng ?? null,
       return_lat: pointFromText(input.returnPoint)?.lat ?? null,
       return_lng: pointFromText(input.returnPoint)?.lng ?? null,
+      terms_accepted: input.termsAccepted,
     }),
   ) as BookingDetailsJson;
   // Paying comes next (the pay page); "Request received" and "Documents to check" are emailed once it is paid.

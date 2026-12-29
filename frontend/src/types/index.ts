@@ -5,6 +5,7 @@ import type { TagColor } from "@/lib/vehicle-tags";
 import type {
   ActivityType,
   BookingStatus,
+  CancellationKind,
   ContactType,
   DocumentKind,
   DocumentStatus,
@@ -207,6 +208,8 @@ export interface Booking {
    */
   pickupPoint?: GeoPoint | null;
   returnPoint?: GeoPoint | null;
+  /** Additional charges of approved changes and extensions, included in `total`. */
+  extraCharges: number;
   total: number;
   status: BookingStatus;
   /**
@@ -221,6 +224,10 @@ export interface Booking {
   approvedAt?: string | null;
   /** Set when the customer cancelled the booking themselves (only possible before paying). */
   cancellation?: { by: "customer"; reason: string; at: string } | null;
+  /** Why a booking with a payment was cancelled; null when nothing was paid. */
+  cancellationKind?: CancellationKind | null;
+  /** When the customer agreed to the rental terms; null for bookings made before it was kept. */
+  termsAcceptedAt?: string | null;
   /** The name and phone the booking was sent with (staff pages); null = see the customer. */
   contactName?: string | null;
   contactPhone?: string | null;
@@ -228,6 +235,22 @@ export interface Booking {
   notes: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** An approved change to a booking's dates or vehicle, or an extension. Times are "yyyy-MM-ddTHH:mm". */
+export interface BookingChange {
+  id: string;
+  vehicleChanged: boolean;
+  newPickup: string;
+  newReturn: string;
+  oldDays: number;
+  newDays: number;
+  /** What the vehicle and the number of days changed in the price: negative when it got cheaper. */
+  priceChange: number;
+  /** Anything else staff agreed with the customer. */
+  charge: number;
+  note: string;
+  createdAt: string;
 }
 
 /**

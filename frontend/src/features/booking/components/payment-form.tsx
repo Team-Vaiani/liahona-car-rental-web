@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, ErrorState, FieldGroup, NewTabLink, Price, Rad
 import { content } from "@/content";
 import { formatCurrency } from "@/lib/currency";
 import type { PaymentPlan, QrMethod } from "@/lib/constants";
-import { splitDownPayment } from "@/lib/pricing";
+import { splitCancellation, splitDownPayment } from "@/lib/pricing";
 import type { PayBookingState } from "../hooks/use-pay-booking";
 import { ManualPayment } from "./manual-payment";
 
@@ -151,6 +151,26 @@ function PlanSquares({
   );
 }
 
+/** What the Rental Terms say about cancelling, beside the choices it depends on. */
+function CancellationRules({ total }: { total: number }) {
+  const { fee, refund } = splitCancellation(total);
+  const c = t.cancellation;
+  return (
+    <section aria-labelledby="cancellation-heading" className="flex flex-col gap-2 rounded-md border border-border p-4 text-sm">
+      <h2 id="cancellation-heading" className="text-base">
+        {c.title}
+      </h2>
+      <ul className="flex list-disc flex-col gap-1 pl-5">
+        <li>{c.downPayment}</li>
+        <li>{c.full(formatCurrency(fee), formatCurrency(refund))}</li>
+        <li>{c.noShow}</li>
+      </ul>
+      <p>{c.balance}</p>
+      <p className="text-muted">{c.note}</p>
+    </section>
+  );
+}
+
 /** The page's message for an error code; any code it has no specific message for shows the generic one. */
 function errorFor(code: string) {
   return code in t.errors ? t.errors[code as keyof typeof t.errors] : t.errors.unknown;
@@ -217,6 +237,8 @@ export function PaymentForm({ total, payment }: { total: number; payment: PayBoo
           }}
         />
       </FieldGroup>
+
+      <CancellationRules total={total} />
 
       <p className="rounded-md bg-surface-muted p-4 text-sm">{t.gatewayNotice}</p>
 

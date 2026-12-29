@@ -1,18 +1,20 @@
 import { content } from "@/content";
 import { canTransition } from "@/lib/booking-status";
 import { searchBookings, type BookingListParams, type BookingListResult } from "@/lib/booking-search";
-import { needsDocuments, type ActivityType, type BookingStatus, type DocumentKind, type OnlinePaymentMethod } from "@/lib/constants";
+import { needsDocuments, type ActivityType, type BookingStatus, type CancellationKind, type DocumentKind, type OnlinePaymentMethod } from "@/lib/constants";
 import { formatCurrency } from "@/lib/currency";
-import type { Booking, BookingDocuments, Paginated, Payment } from "@/types";
+import type { Booking, BookingChange, BookingDocuments, Paginated, Payment } from "@/types";
 import { requireStaff } from "./auth";
 import type { BookingDetails } from "./bookings";
 import { ApiError, check, toApiError, unwrap, fetchAll } from "./client";
 import {
   one,
   toBooking,
+  toBookingChange,
   toCustomer,
   toPayment,
   toVehicle,
+  type BookingChangeRow,
   type BookingRow,
   type CustomerRow,
   type PaymentRow,
@@ -203,18 +205,52 @@ export async function markPaymentReceived(bookingId: string): Promise<Payment> {
   return payment;
 }
 
+/** What goes back to the customer for a reason for cancelling, as the Rental Terms say. */
+export interface RefundQuote {
+  /** The refund. For an exception after a no-show: the most that can go back. */
+  amount: number;
+  paid: number;
+  method: OnlinePaymentMethod;
+  /** Whether PayMongo can send it back: the payment was made there, and covers the refund. */
+  online: boolean;
+}
+
 /**
- * Declines (or cancels) a paid booking and refunds the customer. Runs on the server
- * (src/app/api/bookings/[id]/refund), which refunds through the payment gateway first. `byHand`: staff
- * send the money back themselves (a payment by the company's QR code, or one the gateway would not
- * refund), and only the refund is recorded. The database checks the Bookings permission, cancels the
- * booking, logs it and emails the customer.
+ * "exception": a refund after a no-show, at the company's discretion. "difference": what the customer paid
+ * above the price of a booking that got cheaper; the booking goes on.
  */
-export async function refundBooking(bookingId: string, reason: string, byHand = false): Promise<Booking> {
-  const response = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}/refund`, {
+export type RefundKind = CancellationKind | "exception" | "difference";
+
+export async function getRefundQuote(bookingId: string, kind: RefundKind): Promise<RefundQuote> {
+  const quote = unwrap(await db().rpc("booking_refund_quote", { booking_id: bookingId, kind })) as {
+    amount: number;
+    paid: number;
+    method: OnlinePaymentMethod;
+    online_amount: number;
+  };
+  return { amount: quote.amount, paid: quote.paid, method: quote.method, online: quote.online_amount > 0 && quote.amount <= quote.online_amount };
+}
+
+export interface RefundInput {
+  id: string;
+  kind: RefundKind;
+  reason: string;
+  /** Staff send the money back themselves (paid by QR code or by hand, or PayMongo would not refund it). */
+  byHand: boolean;
+  /** For an exception or a difference: how much goes back. */
+  amount?: number;
+}
+
+/**
+ * Cancels a booking that has a payment, and refunds what the Rental Terms say for its `kind` (nothing, for a
+ * no-show). Runs on the server (src/app/api/bookings/[id]/refund), which refunds through the payment gateway
+ * first. The database checks the Bookings permission, cancels the booking, logs it and emails the customer.
+ */
+export async function refundBooking({ id, ...input }: RefundInput): Promise<Booking> {
+  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}/refund`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reason, byHand }),
+    body: JSON.stringify(input),
   });
   const body = (await response.json().catch(() => null)) as
     | { booking: { booking: BookingRow; payment: PaymentRow | null } }
@@ -224,6 +260,51 @@ export async function refundBooking(bookingId: string, reason: string, byHand = 
     throw new ApiError(body?.error.message ?? "The refund failed", response.status, body?.error.code ?? "unknown");
   }
   return toBooking(body.booking.booking, body.booking.payment?.id ?? null);
+}
+
+/** A booking's approved changes, oldest first. */
+export async function listBookingChanges(bookingId: string): Promise<BookingChange[]> {
+  await requireStaff();
+  const rows = unwrap(
+    await db().from("booking_changes").select("*").eq("booking_id", bookingId).order("created_at"),
+  ) as BookingChangeRow[];
+  return rows.map(toBookingChange);
+}
+
+export interface ChangeBookingInput {
+  id: string;
+  vehicleId: string;
+  pickupDate: string;
+  pickupTime: string;
+  returnDate: string;
+  returnTime: string;
+  /** Another charge agreed with the customer (0 for none). The price follows the vehicle and the number of days by itself. */
+  charge: number;
+  note: string;
+  /** Another vehicle at the booked daily rate instead of its own. */
+  keepRate: boolean;
+}
+
+/** Changes a confirmed booking's dates or vehicle, or extends a rental under way (change_booking). */
+export async function changeBooking(input: ChangeBookingInput): Promise<void> {
+  check(
+    await db().rpc("change_booking", {
+      booking_id: input.id,
+      vehicle_id: input.vehicleId,
+      pickup_date: input.pickupDate,
+      pickup_time: input.pickupTime,
+      return_date: input.returnDate,
+      return_time: input.returnTime,
+      charge: input.charge,
+      note: input.note,
+      keep_rate: input.keepRate,
+    }),
+  );
+}
+
+/** Records that what a change left to pay was received, for a booking that was already paid. */
+export async function receiveExtraPayment({ id, amount }: { id: string; amount: number }): Promise<void> {
+  check(await db().rpc("receive_extra_payment", { booking_id: id, amount }));
 }
 
 /**

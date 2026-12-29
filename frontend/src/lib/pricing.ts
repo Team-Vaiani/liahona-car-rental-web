@@ -1,3 +1,4 @@
+import type { Booking, Payment } from "@/types";
 import type { VehicleCategory } from "./constants";
 
 /**
@@ -17,6 +18,18 @@ export const DRIVER_DAILY_RATE = 1000;
  * and the rest is paid when the customer collects the vehicle.
  */
 export const DOWN_PAYMENT_RATE = 0.2;
+
+/**
+ * Rental Terms 3.1 A (b) and 4.2: kept when a customer who paid in full cancels. For the words shown to
+ * customers; the database has its own copy (settings.cancellation_fee_rate) and works out every refund.
+ */
+export const CANCELLATION_FEE_RATE = 0.2;
+
+/** Splits a full payment into the cancellation fee and what is refunded if the customer cancels. */
+export function splitCancellation(total: number): { fee: number; refund: number } {
+  const fee = Math.ceil(total * CANCELLATION_FEE_RATE);
+  return { fee, refund: total - fee };
+}
 
 /** Splits a total into the down payment (rounded up to the peso) and the balance due at pick-up. */
 export function splitDownPayment(total: number): { downPayment: number; balance: number } {
@@ -78,4 +91,12 @@ export function buildQuote({
     collectionFee,
     total: vehicleTotal + driverTotal + deliveryFee + collectionFee,
   };
+}
+
+/**
+ * What a change left between the price and what was paid, for a booking already paid: above 0 the customer
+ * still owes it, below 0 it goes back to them. An unpaid balance is not in it (payment.amount follows the price).
+ */
+export function amountOwed(booking: Pick<Booking, "total" | "status">, payment: Pick<Payment, "status" | "amount"> | null): number {
+  return payment?.status === "paid" && booking.status !== "cancelled" ? booking.total - payment.amount : 0;
 }

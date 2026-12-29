@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getBookingById, listBookings } from "@/api/booking-admin";
+import { getBookingById, getRefundQuote, listBookingChanges, listBookings, type RefundKind } from "@/api/booking-admin";
 import { bookingKeys } from "@/features/shared/query-keys";
 import { useUrlParams } from "@/features/shared/use-url-params";
 import {
@@ -39,4 +39,19 @@ export function useBookingList() {
 
 export function useBooking(id: string) {
   return useQuery({ queryKey: bookingKeys.detail(id), queryFn: () => getBookingById(id) });
+}
+
+/** A booking's approved changes and extensions. */
+export function useBookingChanges(id: string) {
+  return useQuery({ queryKey: [...bookingKeys.detail(id), "changes"], queryFn: () => listBookingChanges(id) });
+}
+
+/** What goes back to the customer for this reason; asked once a reason is chosen, and always fresh. */
+export function useRefundQuote(id: string, kind: RefundKind | null) {
+  return useQuery({
+    queryKey: [...bookingKeys.detail(id), "refund", kind],
+    queryFn: () => getRefundQuote(id, kind!),
+    enabled: kind !== null,
+    gcTime: 0,
+  });
 }
