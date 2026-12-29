@@ -12,8 +12,8 @@ const w = content.admin.website;
 const t = w.vehicles;
 const f = t.form;
 
-/** Every row on the Vehicles tab: the 21 cars, plus the 6 old vehicle types the per-car migration set to Inactive. */
-const ROWS = 27;
+/** Every row on the Vehicles tab: the 21 cars, plus the 6 old vehicle types the per-car migration set to Inactive, and the 6 vehicle tags under them. */
+const ROWS = 33;
 
 /** Replaces a formatted-text field's text by typing, as a person would. */
 async function typeInto(page: Page, field: ReturnType<Page["getByRole"]>, text: string) {
@@ -31,7 +31,7 @@ async function openSaved(page: Page, path: string) {
 async function openVehicles(page: Page, signIn = true) {
   if (signIn) await loginAs(page);
   await visit(page, "/admin/website");
-  await page.getByRole("tab", { name: w.vehiclesTab }).click();
+  await page.getByRole("tab", { name: w.vehiclesTab, exact: true }).click();
   const panel = page.getByRole("tabpanel", { name: w.vehiclesTab });
   await expect(panel.getByRole("heading", { name: t.title })).toBeVisible();
   return panel;
@@ -39,7 +39,7 @@ async function openVehicles(page: Page, signIn = true) {
 
 test("staff change a vehicle's rate, seats, details and description, and its page shows them", async ({ page }) => {
   const panel = await openVehicles(page);
-  await expect(panel.getByRole("listitem")).toHaveCount(ROWS);
+  await expect(panel.getByRole("button", { name: /^Edit / })).toHaveCount(ROWS);
   await expectNoA11yViolations(page);
 
   await panel.getByRole("button", { name: t.editLabel("Toyota Vios"), exact: true }).click();
@@ -94,7 +94,7 @@ test("staff add a vehicle with a photo, then delete it; a vehicle with bookings 
   await list.getByRole("button", { name: t.deleteLabel("Luxury van") }).click();
   await page.getByRole("dialog").getByRole("button", { name: t.delete }).click();
   await expect(page.getByText(t.deleted).first()).toBeVisible();
-  await expect(list.getByRole("listitem")).toHaveCount(ROWS);
+  await expect(list.getByRole("button", { name: /^Edit / })).toHaveCount(ROWS);
 
   // The demo bookings use the SUV: it stays, and staff are told to set it to Inactive instead.
   const [suv] = await runSql<{ count: number }>(
@@ -104,5 +104,5 @@ test("staff add a vehicle with a photo, then delete it; a vehicle with bookings 
   await list.getByRole("button", { name: t.deleteLabel("SUV") }).click();
   await page.getByRole("dialog").getByRole("button", { name: t.delete }).click();
   await expect(page.getByText(t.inUse).first()).toBeVisible();
-  await expect(list.getByRole("listitem")).toHaveCount(ROWS);
+  await expect(list.getByRole("button", { name: /^Edit / })).toHaveCount(ROWS);
 });

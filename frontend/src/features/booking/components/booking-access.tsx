@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { getOwnBooking, type BookingDetails } from "@/api/bookings";
+import { ApiError } from "@/api/client";
 import { Alert, Button, FormField, Input } from "@/components/ui";
 import { content } from "@/content";
 import { useAccount } from "@/features/account/hooks/use-account";
@@ -37,6 +38,8 @@ export function BookingAccess({
     // Remembered for this tab, e.g. for coming back from the payment page.
     onSuccess: (_, withEmail) => rememberBookingEmail(reference, withEmail),
   });
+
+  const notFound = lookup.error instanceof ApiError && lookup.error.code === "not_found";
 
   // The email this tab just booked with: open the booking without asking.
   useEffect(() => {
@@ -79,8 +82,9 @@ export function BookingAccess({
         <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </FormField>
       {lookup.isError && (
-        <Alert variant="danger" title={t.notFoundTitle}>
-          {t.notFound}
+        // Only "not found" is about what was typed; anything else is the connection or our server.
+        <Alert variant="danger" title={notFound ? t.notFoundTitle : content.states.errorTitle}>
+          {notFound ? t.notFound : content.states.errorDescription}
         </Alert>
       )}
       <div>

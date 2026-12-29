@@ -449,7 +449,18 @@ select t.ok(not exists (select 1 from payments p join nr on nr.id = p.booking_id
   'a payment that did not arrive is removed, and the booking waits for payment');
 select t.ok(exists (select 1 from activities where body like '%(gcash, reference 777) was not received%'), 'what the customer reported stays in the log');
 select t.expect_error(format('select payment_not_received(%L)', id), 'not_payable') from nr;
+-- while the documents are unchecked the booking stays pending: a second staff member cannot record the payment again
+reset role;
+alter table bookings disable trigger user;
+update bookings set status = 'pending', documents_status = 'pending' where id = (select id from nr);
+alter table bookings enable trigger user;
+set role authenticated;
 select mark_booking_paid(id, 'maya', true) from nr;
+select t.expect_error(format('select mark_booking_paid(%L, ''gcash'')', id), 'not_payable') from nr;
+select t.expect_error(format('select mark_booking_paid(%L, ''gcash'', true)', id), 'not_payable') from nr;
+select t.ok((select p.status || p.method::text || b.status from payments p join bookings b on b.id = p.booking_id join nr on nr.id = b.id) = 'pendingpay_at_pickuppending',
+  'a down payment is not turned into a full payment by an old page');
+update bookings set documents_status = 'verified' where id = (select id from nr);
 select t.ok((select p.method::text || p.amount || p.status || p.down_payment_method || p.down_payment_amount || b.status from payments p join bookings b on b.id = p.booking_id join nr on nr.id = b.id)
   = 'pay_at_pickup1800pendingmaya360confirmed', 'staff record a down payment the customer did not report');
 reset role;

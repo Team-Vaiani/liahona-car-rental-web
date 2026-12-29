@@ -106,10 +106,13 @@ test.describe("what the public sees", () => {
   test("only the reviews staff chose to show", async ({ page }) => {
     await visit(page, "/");
     const section = homeReviews(page);
-    await expect(section.getByRole("figure")).toHaveCount(shownSeed.length);
-    for (const review of shownSeed) await expect(section.getByText(review.comment)).toBeVisible();
+    // The home page is a pile with one readable card; /reviews lists them all.
+    await expect(section.getByRole("figure")).toHaveCount(1);
     for (const review of hiddenSeed) await expect(page.getByText(review.comment)).toHaveCount(0);
     await expect(section.getByRole("img", { name: content.ui.rating.stars(5) }).first()).toBeVisible();
+    await visit(page, "/reviews");
+    for (const review of shownSeed) await expect(page.getByText(review.comment)).toBeVisible();
+    for (const review of hiddenSeed) await expect(page.getByText(review.comment)).toHaveCount(0);
     // The booking reference is private.
     await expect(page.getByText(shownSeed[0].bookingReference!)).toHaveCount(0);
   });
@@ -125,7 +128,7 @@ test.describe("staff", () => {
 
     // Private: not on the website yet.
     await visit(page, "/");
-    await expect(homeReviews(page).getByRole("figure")).toHaveCount(shownSeed.length);
+    await expect(homeReviews(page).getByRole("figure")).toHaveCount(1);
     await expect(page.getByText(comment)).toHaveCount(0);
 
     await loginAs(page);
@@ -146,7 +149,7 @@ test.describe("staff", () => {
     await again.click();
     await expect(again).not.toBeChecked();
     await visit(page, "/");
-    await expect(homeReviews(page).getByRole("figure")).toHaveCount(shownSeed.length);
+    await expect(homeReviews(page).getByRole("figure")).toHaveCount(1);
     await expect(page.getByText(comment)).toHaveCount(0);
   });
 
@@ -209,7 +212,7 @@ test.describe("staff", () => {
     await page.getByRole("dialog").getByRole("button", { name: admin.delete }).click();
     await expect(page.getByRole("row", { name: new RegExp(comment) })).toHaveCount(0);
     await visit(visitor, "/");
-    await expect(homeReviews(visitor).getByRole("figure")).toHaveCount(shownSeed.length);
+    await expect(homeReviews(visitor).getByRole("figure")).toHaveCount(1);
   });
 });
 
@@ -242,7 +245,7 @@ for (const theme of ["light", "dark"] as const) {
 
     test("home page with the shown reviews", async ({ page }) => {
       await visit(page, "/");
-      await expect(homeReviews(page).getByRole("figure")).toHaveCount(shownSeed.length);
+      await expect(homeReviews(page).getByRole("figure")).toHaveCount(1);
       await expectNoA11yViolations(page);
     });
 

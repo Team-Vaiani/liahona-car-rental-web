@@ -4,7 +4,7 @@ import { content } from "../src/content";
 import { formatCurrency } from "../src/lib/currency";
 import { splitDownPayment } from "../src/lib/pricing";
 import { runSql } from "./db";
-import { addApprovedBooking, loginAs, openOwnBooking, uploadPaymentProof, visit } from "./helpers";
+import { addApprovedBooking, loginAs, openOwnBooking, pageAlerts, uploadPaymentProof, visit } from "./helpers";
 import { expect, test } from "./test";
 
 /** How customers pay without PayMongo: the company's QR code, confirmed by staff once the money arrives. */
@@ -136,4 +136,74 @@ test("staff record a down payment the customer did not report", async ({ page })
   expect(await saved(reference)).toEqual([
     { method: "pay_at_pickup", status: "pending", down: splitDownPayment(total).downPayment, booking: "confirmed" },
   ]);
+});
+
+test("the answer is lost after the payment was saved: the customer is told it was sent", async ({ page }) => {
+  const { reference, email } = await addApprovedBooking(page);
+  await uploadGcashQr(page);
+  await openOwnBooking(page, `/book/pay/${reference}`, email);
+  await page.getByRole("radio", { name: new RegExp(`^${pay.plans.full.label}`) }).check();
+  await page.getByLabel(pay.terms).check();
+  await uploadPaymentProof(page);
+
+  // Nothing reaches the server: not saved, and the page never says the money was not sent.
+  await page.route("**/api/payments", (route) => route.abort());
+  await page.getByRole("button", { name: pay.offline.qrSubmit }).click();
+  await expect(page.getByText(pay.qrErrors.unknown.title)).toBeVisible();
+  expect(await saved(reference)).toEqual([]);
+  await page.unroute("**/api/payments");
+
+  await page.route("**/api/payments", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await page.getByRole("button", { name: pay.offline.qrSubmit }).click();
+  await expect(page.getByRole("heading", { level: 1, name: content.booking.pay.reportedTitle })).toBeVisible();
+  expect(await saved(reference)).toHaveLength(1);
+  expect(await proofFiles(reference)).toBe(1);
+
+  await test.step("Staff are warned before refunding a payment nobody has checked", async () => {
+    const status = await openAsStaff(page, reference);
+    await status.getByRole("button", { name: d.refund.declineButton }).click();
+    await expect(page.getByRole("dialog").getByText(d.refund.notChecked)).toBeVisible();
+  });
+});
+
+test("two staff members: an old page cannot turn a down payment into a full payment", async ({ page }) => {
+  const { reference, email } = await addApprovedBooking(page);
+  await runSql(`alter table public.bookings disable trigger user;
+    update public.bookings set status = 'pending', documents_status = 'pending', approved_at = null where reference = '${reference}';
+    alter table public.bookings enable trigger user`);
+  await uploadGcashQr(page);
+  await openOwnBooking(page, `/book/pay/${reference}`, email);
+  await sayPaid(page, "down_payment", "333");
+  const first = await openAsStaff(page, reference);
+  const other = await page.context().newPage();
+  const second = await openAsStaff(other, reference);
+
+  await first.getByRole("button", { name: d.markPaidInFull.downPaymentButton }).click();
+  await page.getByRole("dialog").getByRole("button", { name: d.markPaidInFull.downPaymentConfirm }).click();
+  await expect(first).not.toContainText(d.markPaidInFull.reportedDownPayment(gcash));
+
+  await second.getByRole("button", { name: d.markPaidInFull.button }).click();
+  await other.getByRole("dialog").getByRole("button", { name: d.markPaidInFull.confirm }).click();
+  await expect(other.getByText(d.markPaidInFull.notPayable).first()).toBeVisible();
+  expect((await saved(reference))[0]).toMatchObject({ method: "pay_at_pickup", status: "pending" });
+});
+
+test("a lost connection is not called a booking that does not exist", async ({ page }) => {
+  const { reference, email } = await addApprovedBooking(page);
+  await page.route("**/rpc/get_own_booking", (route) => route.abort());
+  await openOwnBooking(page, `/book/pay/${reference}`, email);
+  await expect(pageAlerts(page)).toContainText(content.states.errorTitle);
+  await page.unroute("**/rpc/get_own_booking");
+  await page.getByRole("button", { name: content.booking.access.continue }).click();
+  await expect(page.getByRole("heading", { level: 1, name: pay.title })).toBeVisible();
+});
+
+test("a vehicle that does not exist shows one header and one footer", async ({ page }) => {
+  await visit(page, "/vehicles/no-such-car");
+  await expect(page.getByRole("heading", { level: 1, name: content.states.notFoundTitle })).toBeVisible();
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("contentinfo")).toHaveCount(1);
 });

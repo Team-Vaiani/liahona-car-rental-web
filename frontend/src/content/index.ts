@@ -1273,7 +1273,7 @@ export const content = {
       successBody: "Thank you. We will get back to you soon.",
       sendAnother: "Send Another Message",
       errorTitle: "We Could Not Send Your Message",
-      errorBody: "Please check your details and try again.",
+      errorBody: "Please try again in a few minutes, or call us.",
     },
   },
   /** The emails the booking flow sends. Templates: /src/emails. Preview: Admin > Emails. */
@@ -1990,6 +1990,10 @@ export const content = {
           descriptionNone: "Nothing goes back to the customer, and the booking is cancelled. This cannot be undone.",
           kept: (amount: string) => `${amount} is kept.`,
           quoteError: "We could not work out the refund. Close this and try again.",
+          /** The customer says they paid by QR code, and staff have not confirmed it. */
+          notChecked: "This payment is not confirmed yet",
+          notCheckedHint:
+            "Check your account before you send any money back. If the payment never arrived, close this and click \"Payment not received\" instead.",
           exceptionButton: "Refund as an exception",
           exceptionTitle: (reference: string) => `Refund ${reference} after a no-show?`,
           exceptionDescription: (paid: string) =>

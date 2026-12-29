@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { checkPayment, payForBooking } from "@/api/bookings";
+import { checkPayment, getOwnBooking, payForBooking, type PayForBookingInput, type PayForBookingResult } from "@/api/bookings";
 import { ApiError } from "@/api/client";
 import { ownBookingsKey } from "@/features/account/hooks/use-account";
 import { usePaymentOptions } from "@/features/payment-options/hooks/use-payment-options";
@@ -72,7 +72,16 @@ export function usePayBooking(
   });
   /** The fallback: paid by the company's QR code, submitted for staff to approve. */
   const byQr = useMutation({
-    mutationFn: payForBooking,
+    mutationFn: async (input: PayForBookingInput): Promise<PayForBookingResult> => {
+      try {
+        return await payForBooking(input);
+      } catch (error) {
+        // The answer can be lost after the payment was saved. Then it was sent, and must not be sent again.
+        const now = await getOwnBooking(reference, email).catch(() => null);
+        if (now?.payment?.status === "processing") return { status: "reported", booking: now.booking };
+        throw error;
+      }
+    },
     onSuccess: (result) => {
       if (result.status === "reported") refreshBooking();
     },
