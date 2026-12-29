@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { BookingDetails } from "@/api/bookings";
+import { ApiError } from "@/api/client";
 import {
   Alert,
   Button,
@@ -160,7 +161,12 @@ export function ChangeBooking({ details, onClose }: { details: BookingDetails; o
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
         </FormField>
         {showErrors && unchanged && <Alert variant="warning" title={t.unchanged} />}
-        {change.isError && <Alert variant="danger" title={change.error.message} />}
+        {change.isError && (
+          <Alert
+            variant="danger"
+            title={change.error instanceof ApiError && change.error.code !== "unknown" ? change.error.message : content.admin.common.saveError}
+          />
+        )}
       </div>
     </Modal>
   );

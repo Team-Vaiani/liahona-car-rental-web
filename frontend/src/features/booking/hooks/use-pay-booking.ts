@@ -102,8 +102,10 @@ export function usePayBooking(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paidBooking?.reference]);
 
+  // A lost connection or a server error says nothing about the payment: keep asking. Only a refusal is final.
+  const refused = check.error instanceof ApiError && check.error.status >= 400 && check.error.status < 500;
   /** Back from the checkout page: still confirming, or what went wrong (nothing was charged). */
-  const checkFailed = check.data?.status === "failed" || check.data?.status === "expired" || check.isError;
+  const checkFailed = check.data?.status === "failed" || check.data?.status === "expired" || refused;
   const returnState: "checking" | "cancelled" | "failed" | null = returned.cancelled
     ? "cancelled"
     : waiting

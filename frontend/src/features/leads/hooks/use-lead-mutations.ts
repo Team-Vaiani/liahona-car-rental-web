@@ -21,6 +21,12 @@ export function useLeadMutations() {
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
+  /** For the actions without a form to show the error in. */
+  const onError = () => {
+    refresh();
+    toast({ title: content.admin.common.saveError, variant: "danger" });
+  };
+
   return {
     create: useMutation({
       mutationFn: (input: LeadInput) => createLead(input),
@@ -42,6 +48,7 @@ export function useLeadMutations() {
         refresh();
         toast({ title: t.detail.stageChanged, variant: "success" });
       },
+      onError,
     }),
     convert: useMutation({
       mutationFn: (id: string) => convertLeadToCustomer(id),
@@ -50,6 +57,7 @@ export function useLeadMutations() {
         queryClient.invalidateQueries({ queryKey: customerKeys.all });
         toast({ title: t.detail.converted, variant: "success" });
       },
+      onError,
     }),
     remove: useMutation({
       mutationFn: (id: string) => deleteLead(id),
@@ -57,6 +65,7 @@ export function useLeadMutations() {
         refresh();
         toast({ title: t.deleted, variant: "success" });
       },
+      onError,
     }),
   };
 }

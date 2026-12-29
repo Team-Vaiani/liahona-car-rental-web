@@ -44,6 +44,17 @@ function isLiveMode(): boolean {
   return secretKey().startsWith("sk_live_");
 }
 
+/** PayMongo answered with an error. (No answer at all is fetch's own TypeError.) */
+export class PaymongoError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = "PaymongoError";
+  }
+}
+
 interface PaymongoResource<Attributes> {
   data: { id: string; type: string; attributes: Attributes };
 }
@@ -83,7 +94,7 @@ async function request<Attributes>(
     | null;
   if (!response.ok || !json?.data) {
     const detail = json?.errors?.map((error) => error.detail ?? error.code).join("; ") ?? "no details";
-    throw new Error(`PayMongo ${method} ${path} failed (${response.status}): ${detail}`);
+    throw new PaymongoError(`PayMongo ${method} ${path} failed (${response.status}): ${detail}`, response.status);
   }
   return json;
 }

@@ -30,7 +30,7 @@ import { BOOKING_TRANSITIONS, isPaymentOverdue, paymentDeadline } from "@/lib/bo
 import { ONLINE_PAYMENT_METHODS, type BookingStatus, type OnlinePaymentMethod } from "@/lib/constants";
 import { formatCurrency } from "@/lib/currency";
 import { formatDateTime } from "@/lib/dates";
-import { amountOwed, splitDownPayment } from "@/lib/pricing";
+import { amountOwed, balanceDue as balanceLeft, splitDownPayment } from "@/lib/pricing";
 import { useBookingMutations } from "../hooks/use-booking-mutations";
 import { useBooking } from "../hooks/use-bookings";
 import { BookingChanges, ChangeBooking } from "./change-booking";
@@ -399,10 +399,12 @@ export function BookingDetail({ id }: { id: string }) {
                         </dt>
                         <dd className="font-medium">{formatCurrency(payment.downPayment.amount)}</dd>
                       </div>
-                      <div>
-                        <dt className="text-sm text-muted">{t.balance}</dt>
-                        <dd className="font-medium">{formatCurrency(payment.amount - payment.downPayment.amount)}</dd>
-                      </div>
+                      {balanceLeft(booking, payment) > 0 && (
+                        <div>
+                          <dt className="text-sm text-muted">{t.balance}</dt>
+                          <dd className="font-medium">{formatCurrency(balanceLeft(booking, payment))}</dd>
+                        </div>
+                      )}
                     </>
                   )}
                   <div>
@@ -429,7 +431,7 @@ export function BookingDetail({ id }: { id: string }) {
                   )}
                 </dl>
                 {canManage && payment.status === "pending" && booking.status !== "cancelled" && (
-                  <Button variant="outline" loading={markPaid.isPending} onClick={() => markPaid.mutate(booking.id)}>
+                  <Button variant="outline" loading={markPaid.isPending} onClick={() => markPaid.mutate({ id: booking.id, amount: payment.amount - (payment.downPayment?.amount ?? 0) })}>
                     {t.markPaid}
                   </Button>
                 )}

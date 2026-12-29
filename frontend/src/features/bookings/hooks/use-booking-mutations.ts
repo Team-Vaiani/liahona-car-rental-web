@@ -124,10 +124,17 @@ export function useBookingMutations() {
       },
     }),
     markPaid: useMutation({
-      mutationFn: (bookingId: string) => markPaymentReceived(bookingId),
+      mutationFn: markPaymentReceived,
       onSuccess: () => {
         refresh();
         toast({ title: t.detail.paymentReceived, variant: "success" });
+      },
+      onError: (error) => {
+        refresh();
+        toast({
+          title: error instanceof ApiError && error.code === "not_payable" ? t.detail.balanceChanged : content.admin.common.saveError,
+          variant: "danger",
+        });
       },
     }),
   };

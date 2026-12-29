@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { RefundQuote } from "@/api/booking-admin";
 import type { BookingDetails } from "@/api/bookings";
+import { ApiError } from "@/api/client";
 import { Alert, Button, Checkbox, FieldGroup, FormField, Input, Modal, RadioGroup, Textarea } from "@/components/ui";
 import { content } from "@/content";
 import type { CancellationKind } from "@/lib/constants";
@@ -38,12 +39,18 @@ function describe(quote: RefundQuote, byHand: boolean) {
   return kept > 0 ? `${refund} ${t.kept(formatCurrency(kept))}` : refund;
 }
 
-function RefundError({ message }: { message: string }) {
-  return (
-    <Alert variant="danger" title={t.failed(message)}>
-      {t.failedHint}
-    </Alert>
-  );
+function RefundError({ error }: { error: Error }) {
+  const code = error instanceof ApiError ? error.code : "unknown";
+  // The money may already be on its way back: never suggest refunding it by hand as well.
+  if (code === "refund_uncertain") return <Alert variant="danger" title={t.uncertain}>{t.uncertainHint}</Alert>;
+  if (code === "refund_failed") {
+    return (
+      <Alert variant="danger" title={t.failed(error.message)}>
+        {t.failedHint}
+      </Alert>
+    );
+  }
+  return <Alert variant="danger" title={code === "unknown" ? content.admin.common.saveError : error.message} />;
 }
 
 /**
@@ -122,7 +129,7 @@ export function CancelPaidBooking({ details, onClose }: { details: BookingDetail
         {quote.data?.online && quote.data.amount > 0 && (
           <Checkbox label={t.byHandOption} checked={byHandChosen} onChange={(e) => setByHand(e.target.checked)} />
         )}
-        {refund.isError && <RefundError message={refund.error.message} />}
+        {refund.isError && <RefundError error={refund.error} />}
       </div>
     </Modal>
   );
@@ -184,7 +191,7 @@ export function NoShowException({ details, onClose }: { details: BookingDetails;
           <Checkbox label={t.byHandOption} checked={byHandChosen} onChange={(e) => setByHand(e.target.checked)} />
         )}
         {quote.isError && <Alert variant="danger" title={t.quoteError} />}
-        {refund.isError && <RefundError message={refund.error.message} />}
+        {refund.isError && <RefundError error={refund.error} />}
       </div>
     </Modal>
   );
@@ -231,7 +238,7 @@ export function RefundDifference({ details, onClose }: { details: BookingDetails
           <Checkbox label={t.byHandOption} checked={byHandChosen} onChange={(e) => setByHand(e.target.checked)} />
         )}
         {quote.isError && <Alert variant="danger" title={t.quoteError} />}
-        {refund.isError && <RefundError message={refund.error.message} />}
+        {refund.isError && <RefundError error={refund.error} />}
       </div>
     </Modal>
   );

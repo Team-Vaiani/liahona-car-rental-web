@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { toApiError, type ApiErrorCode } from "@/api/client";
-import { refundGatewayPayment } from "@/api/payments";
+import { refundGatewayPayment, refundMayHaveGoneThrough } from "@/api/payments";
 import { requestClient } from "@/api/server";
 import { CANCELLATION_KINDS } from "@/lib/constants";
 
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/booking
     } catch (error) {
       console.error("Gateway refund failed", { bookingId: id, error });
       const message = error instanceof Error ? error.message : "The refund was refused";
-      return fail(message, 502, "refund_failed");
+      return fail(message, 502, refundMayHaveGoneThrough(error) ? "refund_uncertain" : "refund_failed");
     }
   }
 
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/booking
     // The money went back but the booking could not be updated: retrying is safe (same refund).
     console.error("Refunded but not recorded", { bookingId: id, refundRef, error: recorded.error });
     const error = toApiError(recorded.error);
-    return fail(error.message, error.status, error.code);
+    return fail(error.message, error.status, refundRef ? "refund_uncertain" : error.code);
   }
   // For a cancellation, "Booking cancelled", with the refund, follows (the database queues it).
   return NextResponse.json({ booking: recorded.data });

@@ -2,8 +2,7 @@ import { content } from "@/content";
 import { canTransition } from "@/lib/booking-status";
 import { searchBookings, type BookingListParams, type BookingListResult } from "@/lib/booking-search";
 import { needsDocuments, type ActivityType, type BookingStatus, type CancellationKind, type DocumentKind, type OnlinePaymentMethod } from "@/lib/constants";
-import { formatCurrency } from "@/lib/currency";
-import type { Booking, BookingChange, BookingDocuments, Paginated, Payment } from "@/types";
+import type { Booking, BookingChange, BookingDocuments, Payment } from "@/types";
 import { requireStaff } from "./auth";
 import type { BookingDetails } from "./bookings";
 import { ApiError, check, toApiError, unwrap, fetchAll } from "./client";
@@ -184,25 +183,12 @@ export async function markBookingPaid(
   return toBooking(json.booking, json.payment?.id ?? null);
 }
 
-/** Records that the customer has paid the balance (used for pay-at-pick-up bookings). */
-export async function markPaymentReceived(bookingId: string): Promise<Payment> {
-  const { userId } = await requireStaff();
-  const booking = await loadBooking(bookingId);
-  const updated = unwrap(
-    await db().from("payments").update({ status: "paid" }).eq("booking_id", bookingId).select("*").maybeSingle(),
-  ) as PaymentRow;
-  const payment = toPayment(updated);
-  await addCustomerNote(
-    booking.customer_id,
-    "note",
-    content.admin.bookings.paymentNote(
-      booking.reference,
-      formatCurrency(payment.amount - (payment.downPayment?.amount ?? 0)),
-      content.enums.paymentMethod[payment.method],
-    ),
-    userId,
-  );
-  return payment;
+/**
+ * Records that the customer has paid the balance (used for pay-at-pick-up bookings). `amount` is the balance
+ * staff saw: if it changed meanwhile, or is no longer due, nothing is recorded ("not_payable").
+ */
+export async function markPaymentReceived({ id, amount }: { id: string; amount: number }): Promise<void> {
+  check(await db().rpc("receive_balance", { booking_id: id, amount }));
 }
 
 /** What goes back to the customer for a reason for cancelling, as the Rental Terms say. */
@@ -251,13 +237,16 @@ export async function refundBooking({ id, ...input }: RefundInput): Promise<Book
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
+  }).catch(() => {
+    // No answer: the refund may have gone through.
+    throw new ApiError("The connection was lost", 503, "refund_uncertain");
   });
   const body = (await response.json().catch(() => null)) as
     | { booking: { booking: BookingRow; payment: PaymentRow | null } }
     | { error: { message: string; code: ApiError["code"] } }
     | null;
   if (!body || "error" in body) {
-    throw new ApiError(body?.error.message ?? "The refund failed", response.status, body?.error.code ?? "unknown");
+    throw new ApiError(body?.error.message ?? "The server did not answer", response.status, body?.error.code ?? "refund_uncertain");
   }
   return toBooking(body.booking.booking, body.booking.payment?.id ?? null);
 }

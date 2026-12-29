@@ -6,6 +6,7 @@ import {
   createCheckoutSession,
   expireCheckoutSession,
   PAYMONGO_SIGNATURE_HEADER,
+  PaymongoError,
   readPaymongoWebhook,
   refundPayment,
 } from "./paymongo";
@@ -137,6 +138,13 @@ export async function refundGatewayPayment(input: {
     });
   }
   return `MOCK-RF-${randomBytes(5).toString("hex").toUpperCase()}`;
+}
+
+/** Whether a refund that failed may have gone through anyway: the gateway never answered, or broke while answering. */
+export function refundMayHaveGoneThrough(error: unknown): boolean {
+  // A 2xx here is an answer we could not read.
+  if (error instanceof PaymongoError) return error.status < 400 || error.status >= 500;
+  return error instanceof TypeError;
 }
 
 const mockEventSchema = z.object({

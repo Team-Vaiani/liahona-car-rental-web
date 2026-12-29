@@ -1872,6 +1872,7 @@ export const content = {
         noNotes: "No notes.",
         markPaid: "Mark payment as received",
         paymentReceived: "Payment marked as received",
+        balanceChanged: "This balance has changed or is no longer due. Check the booking again.",
         /** Confirming a booking that waits for payment, once the money has arrived (e.g. paid by QR code). */
         markPaidInFull: {
           button: "Mark as Paid in Full",
@@ -1958,6 +1959,9 @@ export const content = {
           byHandOption: "I will refund the customer myself (record the refund without PayMongo)",
           failed: (message: string) => `PayMongo did not refund it: ${message}`,
           failedHint: "Nothing was changed. Try again, or refund the customer yourself and tick the box above.",
+          uncertain: "We could not confirm this refund",
+          uncertainHint:
+            "The money may already have been sent back. Reload this page first. If the booking has not changed, try again: PayMongo does not send the same refund twice. Do not refund it by hand before checking the PayMongo dashboard.",
           keep: "Keep booking",
           done: "Booking cancelled",
         },
@@ -2069,8 +2073,6 @@ export const content = {
         noDocuments
           ? `Booking ${reference} approved.`
           : `Documents for booking ${reference} ${decision === "verified" ? "approved" : "rejected"}.`,
-      paymentNote: (reference: string, amount: string, method: string) =>
-        `Payment of ${amount} (${method}) for booking ${reference} marked as received.`,
     },
     /** Admin → Website editor (src/features/website). */
     website: {

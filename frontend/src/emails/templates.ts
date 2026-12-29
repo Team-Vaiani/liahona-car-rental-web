@@ -31,6 +31,8 @@ export interface EmailBooking {
   total: number;
   /** "Pay at pick-up" only, once paid. */
   downPayment?: number | null;
+  /** What is still to be paid of the balance (0: nothing, or it was received). */
+  balance?: number;
   /** ISO time the booking must be paid by (approved bookings). */
   paymentDeadline?: string | null;
   /** Why staff rejected the documents. */
@@ -88,10 +90,10 @@ function summary(booking: EmailBooking, { paid = false }: { paid?: boolean } = {
   else if (back) rows.push({ label: content.booking.summary.dropoff, value: back.location });
   if (booking.deliveryFee) rows.push({ label: t.summary.delivery, value: money(booking.deliveryFee) });
   if (booking.collectionFee) rows.push({ label: t.summary.collection, value: money(booking.collectionFee) });
-  if (paid && booking.downPayment) {
+  if (paid && booking.downPayment && booking.balance) {
     rows.push(
       { label: t.summary.downPayment, value: money(booking.downPayment) },
-      { label: t.summary.balance, value: money(booking.total - booking.downPayment) },
+      { label: t.summary.balance, value: money(booking.balance) },
     );
   }
   rows.push({ label: t.summary.total, value: money(booking.total), emphasis: true });
@@ -191,7 +193,7 @@ export function bookingConfirmedEmail(booking: EmailBooking, receipt?: EmailRece
     preheader: e.preheader,
     heading: e.heading,
     greeting: t.greeting(firstName(booking.customerName)),
-    intro: [booking.downPayment ? e.introDownPayment(money(booking.total - booking.downPayment)) : e.intro],
+    intro: [booking.balance ? e.introDownPayment(money(booking.balance)) : e.intro],
     summary: summary(booking, { paid: true }),
     receipt: receipt ? receiptPart(receipt) : undefined,
     outro: [asksDocuments(booking) ? e.bring : e.bringNoDocuments],

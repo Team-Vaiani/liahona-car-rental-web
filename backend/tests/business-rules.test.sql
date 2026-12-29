@@ -847,6 +847,19 @@ select t.ok((select p.amount = b.total and p.down_payment_amount = b.total and b
 reset role;
 select t.ok(not exists (select 1 from email_outbox where event = 'balance_received'), 'no email about a balance nobody paid');
 set role authenticated;
+
+-- a down payment that covered a shorter rental leaves a balance again once the rental is longer
+select change_booking(id, vehicle_id, pickup_date, pickup_time, pickup_date + 10, pickup_time, 0, '') from t.tb where n = 'shrink';
+select t.ok((select p.amount = b.total and p.status = 'pending' from t.tb b join payments p on p.booking_id = b.id where n = 'shrink'), 'a longer rental has a balance again');
+select t.expect_error(format($$update bookings set status = 'active' where id = %L$$, id), 'balance_due') from t.tb where n = 'shrink';
+select t.expect_error(format($$select change_booking(%L, %L, %L, '09:00', '9999-01-01', '09:00', 0)$$, id, vehicle_id, pickup_date), 'invalid_input') from t.tb where n = 'shrink';
+
+-- the balance is received once, for the amount staff saw, and never on a cancelled booking
+create temp table bal as select b.id, p.amount - p.down_payment_amount as amount from t.tb b join payments p on p.booking_id = b.id where n = 'shrink';
+select t.expect_error(format('select receive_balance(%L, %s)', id, amount - 1), 'not_payable') from bal;
+select receive_balance(id, amount) from bal;
+select t.ok((select p.status = 'paid' and p.amount = b.total from t.tb b join payments p on p.booking_id = b.id where n = 'shrink'), 'the balance is received');
+select t.expect_error(format('select receive_balance(%L, %s)', id, amount), 'not_payable') from bal;
 select t.expect_error($$insert into booking_changes (booking_id, old_pickup, new_pickup, old_return, new_return, old_days, new_days) values (gen_random_uuid(), now(), now(), now(), now(), 1, 1)$$, 'permission denied');
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
@@ -858,6 +871,7 @@ reset role;
 set role anon;
 select t.expect_error(format($$select receive_extra_payment(%L, 1)$$, gen_random_uuid()), 'permission denied');
 select t.expect_error(format($$select refund_difference(%L, 1)$$, gen_random_uuid()), 'permission denied');
+select t.expect_error(format($$select receive_balance(%L, 1)$$, gen_random_uuid()), 'permission denied');
 reset role;
 
 \echo ALL TESTS PASSED

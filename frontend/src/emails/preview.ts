@@ -73,7 +73,7 @@ export const EMAIL_PREVIEWS = [
     to: SAMPLE_CUSTOMER_EMAIL,
     render: () =>
       bookingConfirmedEmail(
-        { ...SAMPLE, downPayment: SAMPLE_DOWN_PAYMENT },
+        { ...SAMPLE, downPayment: SAMPLE_DOWN_PAYMENT, balance: SAMPLE.total - SAMPLE_DOWN_PAYMENT },
         {
           number: `${SAMPLE.reference}-1`,
           paidAt,

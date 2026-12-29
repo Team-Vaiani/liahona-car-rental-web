@@ -19,6 +19,7 @@ import {
   type RenderedEmail,
   setEmailPhone,
 } from "@/emails";
+import { balanceDue } from "@/lib/pricing";
 import type { BookingDetails } from "./bookings";
 import { fromJson, type BookingDetailsJson } from "./bookings";
 import { toApiError } from "./client";
@@ -60,7 +61,7 @@ function firstReceipt(
     paidAt: payment.createdAt ?? row.created_at,
     method: methodName(payment.downPayment?.method ?? payment.method),
     amount: payment.downPayment?.amount ?? payment.amount,
-    balance: payment.downPayment ? booking.total - payment.downPayment.amount : null,
+    balance: balanceDue(booking, payment) || null,
   };
 }
 
