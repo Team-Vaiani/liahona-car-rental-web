@@ -366,7 +366,7 @@ Copy `.env.example` to `.env.local`.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | The real address of the site. Used in search engine links, the sitemap and sharing previews. **Set this before going live.** |
+| `NEXT_PUBLIC_SITE_URL` | on Vercel, the production address; else `http://localhost:3000` | The real address of the site. Used in search engine links, the sitemap, sharing previews and emails. On Vercel it can stay empty: the custom domain is picked up on the next deploy. |
 | `NEXT_PUBLIC_SUPABASE_URL` | (none, required) | The Supabase project's URL (Project Settings → API). |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | (none, required) | The project's public **anon** (publishable) key. Safe in the browser: the database's security rules decide what it can do. |
 | `SUPABASE_SERVICE_ROLE_KEY` | (none, required on the server) | The **secret** service-role key, used only by `src/app/api` (payments, staff invitations). Never prefix it with `NEXT_PUBLIC_`, never commit it. |

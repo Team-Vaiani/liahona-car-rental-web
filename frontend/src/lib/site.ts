@@ -1,5 +1,5 @@
-/** Public site URL, used for canonical links, sitemap and Open Graph. Set in .env.local. */
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+/** Public site URL, used for canonical links, sitemap, Open Graph and emails (worked out in next.config.ts). */
+export const SITE_URL = process.env.SITE_ADDRESS ?? "http://localhost:3000";
 
 /** The demo payment page is on: only when asked for, and never on Vercel (next.config.ts). */
 export const SHOW_MOCK_CONTROLS = process.env.ONLINE_PAYMENTS === "demo";
