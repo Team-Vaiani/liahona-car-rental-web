@@ -3,15 +3,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
 import {
+  addOwnQrCode,
+  deleteOwnQrCode,
   listPaymentOptions,
   removePaymentQr,
+  renameOwnQrCode,
   setPaymentInstructions,
   setPaymentOptionEnabled,
   uploadPaymentQr,
 } from "@/api/payment-options";
 import { useToast } from "@/components/ui";
 import { content } from "@/content";
-import type { PaymentMethod } from "@/lib/constants";
 import type { PaymentOption } from "@/types";
 
 export const paymentOptionsKey = ["payment-options"] as const;
@@ -33,38 +35,54 @@ export function usePaymentOptionMutations() {
   };
   const onError = (error: Error) => {
     queryClient.invalidateQueries({ queryKey: paymentOptionsKey });
+    const code = error instanceof ApiError ? error.code : null;
     toast({
-      title: error instanceof ApiError && error.code === "forbidden" ? t.errors.forbidden : content.admin.common.saveError,
+      title: code === "forbidden" ? t.errors.forbidden : code === "duplicate_name" ? t.own.nameTaken : content.admin.common.saveError,
       variant: "danger",
     });
   };
 
   return {
     setEnabled: useMutation({
-      mutationFn: ({ method, enabled }: { method: PaymentMethod; enabled: boolean }) => setPaymentOptionEnabled(method, enabled),
-      onSuccess: (option) => onSuccess(option.enabled ? t.shownToast(optionLabel(option.method)) : t.hiddenToast(optionLabel(option.method)))(),
+      mutationFn: ({ option, enabled }: { option: PaymentOption; enabled: boolean }) => setPaymentOptionEnabled(option, enabled),
+      onSuccess: (option) => onSuccess(option.enabled ? t.shownToast(optionLabel(option)) : t.hiddenToast(optionLabel(option)))(),
       onError,
     }),
     setInstructions: useMutation({
-      mutationFn: ({ method, instructions }: { method: PaymentMethod; instructions: string }) =>
-        setPaymentInstructions(method, instructions),
+      mutationFn: ({ option, instructions }: { option: PaymentOption; instructions: string }) =>
+        setPaymentInstructions(option, instructions),
       onSuccess: onSuccess(t.instructionsSaved),
       onError,
     }),
     uploadQr: useMutation({
-      mutationFn: ({ method, file }: { method: PaymentMethod; file: File }) => uploadPaymentQr(method, file),
+      mutationFn: ({ option, file }: { option: PaymentOption; file: File }) => uploadPaymentQr(option, file),
       onSuccess: onSuccess(t.qr.uploaded),
       onError,
     }),
     removeQr: useMutation({
-      mutationFn: (method: PaymentMethod) => removePaymentQr(method),
+      mutationFn: (option: PaymentOption) => removePaymentQr(option),
       onSuccess: onSuccess(t.qr.removed),
+      onError,
+    }),
+    addOwn: useMutation({
+      mutationFn: addOwnQrCode,
+      onSuccess: (option) => onSuccess(t.own.added(option.name))(),
+      onError,
+    }),
+    renameOwn: useMutation({
+      mutationFn: ({ option, name }: { option: PaymentOption; name: string }) => renameOwnQrCode(option, name),
+      onSuccess: onSuccess(t.own.renamed),
+      onError,
+    }),
+    deleteOwn: useMutation({
+      mutationFn: (option: PaymentOption) => deleteOwnQrCode(option),
+      onSuccess: onSuccess(t.own.deleted),
       onError,
     }),
   };
 }
 
-/** The admin name of a payment option: the down payment, or the method of a QR code. */
-export function optionLabel(method: PaymentOption["method"]): string {
-  return method === "pay_at_pickup" ? content.admin.paymentOptions.labels.pay_at_pickup : content.enums.paymentMethod[method];
+/** The admin name of a payment option: the down payment, or the name of a QR code. */
+export function optionLabel(option: PaymentOption): string {
+  return option.method === "pay_at_pickup" ? content.admin.paymentOptions.labels.pay_at_pickup : option.name;
 }

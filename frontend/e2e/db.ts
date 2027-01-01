@@ -87,6 +87,7 @@ export async function resetDatabase(): Promise<void> {
     ) where name = 'Co-Owner';
     -- Every payment method switched on again, without QR codes (the pictures left in Storage are unused).
     update public.payment_options set enabled = true, qr_image_path = null, instructions = '';
+    delete from public.own_qr_codes;
     -- The delivery and collection fees back to the migration's.
     update public.delivery_zones
       set delivery_fee = case id when 'airport' then 600 else 300 end,

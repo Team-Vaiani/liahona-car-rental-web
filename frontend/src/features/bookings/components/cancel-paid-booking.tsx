@@ -9,6 +9,7 @@ import { content } from "@/content";
 import type { CancellationKind } from "@/lib/constants";
 import { formatCurrency } from "@/lib/currency";
 import { toTimestamp, todayISO } from "@/lib/dates";
+import { paymentMethodName } from "@/lib/payment-options";
 import { amountOwed } from "@/lib/pricing";
 import { useBookingMutations } from "../hooks/use-booking-mutations";
 import { useRefundQuote } from "../hooks/use-bookings";
@@ -27,8 +28,8 @@ function kindsFor({ booking, payment }: BookingDetails): CancellationKind[] {
   return kinds;
 }
 
-function describe(quote: RefundQuote, byHand: boolean) {
-  const method = content.enums.paymentMethod[quote.method];
+function describe(quote: RefundQuote, byHand: boolean, payment: BookingDetails["payment"]) {
+  const method = paymentMethodName(quote.method, payment?.methodName);
   const kept = quote.paid - quote.amount;
   const refund =
     quote.amount === 0
@@ -110,7 +111,7 @@ export function CancelPaidBooking({ details, onClose }: { details: BookingDetail
 
         {quote.data && (
           <p role="status" className="rounded-md bg-surface-muted p-3 text-sm font-medium">
-            {describe(quote.data, byHand)}
+            {describe(quote.data, byHand, details.payment)}
           </p>
         )}
         {quote.data && quote.data.amount > 0 && details.payment?.status === "processing" && (
@@ -219,7 +220,7 @@ export function RefundDifference({ details, onClose }: { details: BookingDetails
       title={td.title(formatted)}
       description={
         quote.data &&
-        (byHand ? td.descriptionByHand(formatted) : td.description(formatted, content.enums.paymentMethod[quote.data.method]))
+        (byHand ? td.descriptionByHand(formatted) : td.description(formatted, paymentMethodName(quote.data.method, payment?.methodName)))
       }
       footer={
         <>

@@ -7,8 +7,8 @@ import { checkPayment, getOwnBooking, payForBooking, type PayForBookingInput, ty
 import { ApiError } from "@/api/client";
 import { ownBookingsKey } from "@/features/account/hooks/use-account";
 import { usePaymentOptions } from "@/features/payment-options/hooks/use-payment-options";
-import type { PaymentPlan, QrMethod } from "@/lib/constants";
-import { offeredPlans, qrFallbackMethods } from "@/lib/payment-options";
+import type { PaymentPlan } from "@/lib/constants";
+import { offeredPlans, offeredQrOptions } from "@/lib/payment-options";
 import { ONLINE_PAYMENTS } from "@/lib/site";
 import type { UploadedDocument } from "@/types";
 import { confirmationPath } from "../steps";
@@ -42,15 +42,13 @@ export function usePayBooking(
 
   const options = usePaymentOptions();
   const plans = options.data ? offeredPlans(options.data) : [];
-  const qrMethods = options.data ? qrFallbackMethods(options.data) : [];
+  const qrOptions = options.data ? offeredQrOptions(options.data) : [];
 
   // Nothing is chosen until the customer picks (and nothing if theirs is switched off meanwhile).
   const [chosenPlan, setPlan] = useState<PaymentPlan | null>(null);
   const plan: PaymentPlan | null = chosenPlan && plans.includes(chosenPlan) ? chosenPlan : null;
-  const [chosenQrMethod, setQrMethod] = useState<QrMethod | null>(null);
-  const qrMethod: QrMethod | null =
-    chosenQrMethod && qrMethods.includes(chosenQrMethod) ? chosenQrMethod : (qrMethods[0] ?? null);
-  const qrOption = (qrMethod && options.data?.find((option) => option.method === qrMethod)) || null;
+  const [chosenQr, setChosenQr] = useState<string | null>(null);
+  const qrOption = qrOptions.find((option) => option.key === chosenQr) ?? qrOptions[0] ?? null;
   /** Paid by QR code: the reference number on the customer's receipt (optional). */
   const [manualReference, setManualReference] = useState("");
   /** Paid by QR code: the customer's screenshot of the payment. */
@@ -148,11 +146,11 @@ export function usePayBooking(
       byQr.reset();
     },
     /** The company's QR codes, offered once paying online has failed or while it is off (none uploaded: not offered). */
-    qrMethods,
-    showQrFallback: (onlineFailed || !ONLINE_PAYMENTS) && qrMethods.length > 0,
-    qrMethod,
-    selectQrMethod: (next: QrMethod) => {
-      setQrMethod(next);
+    qrOptions,
+    showQrFallback: (onlineFailed || !ONLINE_PAYMENTS) && qrOptions.length > 0,
+    /** Chooses a QR code by its key. */
+    selectQr: (next: string) => {
+      setChosenQr(next);
       byQr.reset();
     },
     /** The chosen QR code (its picture and instructions), or null. */
@@ -178,8 +176,8 @@ export function usePayBooking(
       if (plan) online.mutate({ reference, email, plan });
     },
     payByQr: () => {
-      if (plan && qrMethod && proof)
-        byQr.mutate({ reference, email, plan, qrMethod, manualReference: manualReference.trim() || undefined, proof: proof.dataUrl });
+      if (plan && qrOption && proof)
+        byQr.mutate({ reference, email, plan, qrMethod: qrOption.key, manualReference: manualReference.trim() || undefined, proof: proof.dataUrl });
     },
   };
 }

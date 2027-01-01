@@ -33,7 +33,7 @@ export function ManualPayment({
   proofError?: string;
   disabled: boolean;
 }) {
-  const wallet = content.enums.paymentMethod[option.method];
+  const wallet = option.name;
 
   return (
     <section aria-labelledby="manual-payment-heading" className="flex flex-col gap-5 rounded-md border border-border p-4 md:p-6">

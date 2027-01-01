@@ -182,10 +182,18 @@ export async function markBookingPaid(
   bookingId: string,
   method: OnlinePaymentMethod | null,
   downPaymentOnly = false,
+  /** For "other": the name of the QR code the company added itself. */
+  methodName: string | null = null,
 ): Promise<Booking> {
   await requireStaff();
   const json = unwrap(
-    await db().rpc("mark_booking_paid", { booking_id: bookingId, method, down_payment_only: downPaymentOnly }),
+    await db().rpc("mark_booking_paid", {
+      booking_id: bookingId,
+      method,
+      down_payment_only: downPaymentOnly,
+      // Only sent when needed: a database without …_own_qr_codes.sql does not know it.
+      ...(method === "other" && { method_name: methodName }),
+    }),
   ) as { booking: BookingRow; payment: PaymentRow | null };
   // "Booking confirmed", with the receipt, follows (the database queues it, …_email_outbox.sql).
   return toBooking(json.booking, json.payment?.id ?? null);

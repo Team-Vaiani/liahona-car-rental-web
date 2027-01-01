@@ -5,8 +5,8 @@ import { listPaymentOptions } from "@/api/payment-options";
 import { findOwnBooking, isPayable, startCheckoutPayment } from "@/api/payment-sessions";
 import { adminClient } from "@/api/server";
 import { DOCUMENTS_BUCKET } from "@/api/supabase";
-import { PAYMENT_PLANS, QR_METHODS } from "@/lib/constants";
-import { offeredPlans, qrFallbackMethods } from "@/lib/payment-options";
+import { PAYMENT_PLANS } from "@/lib/constants";
+import { offeredPlans, offeredQrOptions } from "@/lib/payment-options";
 
 /**
  * Starts paying for a booking request (called by payForBooking in src/api/bookings.ts), before or after
@@ -29,8 +29,8 @@ const inputSchema = z.object({
   reference: z.string().min(1),
   email: z.string().min(1),
   plan: z.enum(PAYMENT_PLANS),
-  /** The fallback: paid by scanning the company's QR code for this method. */
-  qrMethod: z.enum(QR_METHODS).optional(),
+  /** The fallback: paid by scanning this QR code of the company (PaymentOption.key). */
+  qrMethod: z.string().min(1).max(40).optional(),
   /** Paid by QR code: the reference number on the customer's receipt, if they gave one. */
   manualReference: z.string().trim().max(100).optional(),
   /** Paid by QR code: the screenshot of the payment, as the browser scaled it down (src/lib/image.ts). */
@@ -91,7 +91,8 @@ export async function POST(request: NextRequest) {
   }
 
   if (input.qrMethod) {
-    if (!qrFallbackMethods(options).includes(input.qrMethod)) {
+    const qrOption = offeredQrOptions(options).find((option) => option.key === input.qrMethod);
+    if (!qrOption) {
       return fail("This payment method is not offered", 409, "method_unavailable");
     }
     const proof = jpegFromDataUrl(input.proof);
@@ -105,10 +106,12 @@ export async function POST(request: NextRequest) {
     }
     const reported = await supabase.rpc("report_manual_payment", {
       booking_id: booking.id,
-      method: downPayment ? "pay_at_pickup" : input.qrMethod,
-      down_payment_method: downPayment ? input.qrMethod : null,
+      method: downPayment ? "pay_at_pickup" : qrOption.method,
+      down_payment_method: downPayment ? qrOption.method : null,
       provider_ref: input.manualReference || null,
       proof_path: proofPath,
+      // Only sent when needed: a database without …_own_qr_codes.sql does not know it.
+      ...(qrOption.method === "other" && { own_qr_code_id: qrOption.key }),
     });
     if (reported.error) {
       const error = toApiError(reported.error);

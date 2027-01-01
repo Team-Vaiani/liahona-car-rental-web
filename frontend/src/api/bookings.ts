@@ -1,4 +1,4 @@
-import { DOCUMENT_KINDS, type DocumentKind, type OnlinePaymentMethod, type PaymentMethod, type PaymentPlan, type QrMethod } from "@/lib/constants";
+import { DOCUMENT_KINDS, type DocumentKind, type OnlinePaymentMethod, type PaymentMethod, type PaymentPlan } from "@/lib/constants";
 import { pointFromText } from "@/lib/delivery";
 import type { Booking, BookingDocuments, Customer, Payment, Vehicle } from "@/types";
 import { ApiError, toApiError, unwrap } from "./client";
@@ -232,8 +232,8 @@ export interface PayForBookingInput {
   email: string;
   /** The down payment now (the rest later), or the full total. */
   plan: PaymentPlan;
-  /** The fallback to PayMongo: paid by scanning the company's QR code for this method. */
-  qrMethod?: QrMethod;
+  /** The fallback to PayMongo: paid by scanning the company's QR code (PaymentOption.key). */
+  qrMethod?: string;
   /** Paid by scanning the company's QR code: the reference number on the customer's receipt. */
   manualReference?: string;
   /** Paid by scanning the company's QR code: the screenshot of the payment, a JPEG data URL (compressPhoto). */

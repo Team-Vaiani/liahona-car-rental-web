@@ -180,6 +180,8 @@ export interface PaymentRow {
   proof_path?: string | null;
   down_payment_method: OnlinePaymentMethod | null;
   down_payment_amount: number | null;
+  /** Added by …_own_qr_codes.sql; missing until that migration is applied. */
+  method_name?: string | null;
   gateway?: "paymongo" | "mock" | null;
   refunded_amount?: number | null;
   refund_ref?: string | null;
@@ -198,6 +200,7 @@ export const toPayment = (row: PaymentRow): Payment => ({
     row.down_payment_method && row.down_payment_amount !== null
       ? { method: row.down_payment_method, amount: row.down_payment_amount }
       : null,
+  methodName: row.method_name ?? null,
   gateway: row.gateway ?? null,
   refund:
     row.refunded_amount != null && row.refunded_at

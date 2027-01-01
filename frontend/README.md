@@ -328,7 +328,8 @@ On **Admin → Payment Options** (Owner, Co-Owner, or any role given the "Paymen
   `payment_options`). **Pay in full** is always offered. The payment server
   (`src/app/api/payments/route.ts`) refuses a choice that is switched off (`method_unavailable`).
 - **QR codes for paying by hand**: upload the company's own QR code for GCash, Maya, PayPal or Wise
-  (`QR_METHODS`), with optional instructions such as the account name. They are the **fallback**: the pay
+  (`QR_METHODS`), or **Add QR Code** for any other bank or app, under a name of your choice (`own_qr_codes`; a
+  payment keeps the name in `payments.method_name`), with optional instructions such as the account name. They are the **fallback**: the pay
   page only offers them once paying online did not work (PayMongo's page could not be opened, or the
   customer came back without paying).
   1. The customer picks a QR code and sees it, the amount (the down payment or the total) and the

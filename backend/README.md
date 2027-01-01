@@ -66,6 +66,8 @@ The website (`frontend/src/api`) reads and writes these tables and calls these f
 | `…_balance_safeguards.sql` | **Balances of "Pay at pick-up" bookings**: staff record one with `receive_balance`, only for the amount they saw and only while it is due (error `not_payable`). `change_booking` brings the balance back when a booking gets longer again after its down payment covered a shorter one, and refuses dates too far ahead. Customers can read the vehicles they booked, also ones no longer listed. **Apply it before the website version that uses it goes live** |
 | `…_confirm_qr_payments.sql` | **Checking payments by QR code**: the customer's screenshot of the payment (`payments.proof_path`, private like the documents). `mark_booking_paid` records a down payment also when the customer did not report one, and `payment_not_received` puts a booking back to waiting for payment when the reported money did not arrive |
 | `…_record_payment_once.sql` | **A payment is recorded once**: `mark_booking_paid` refuses a payment staff have already recorded, so an old page cannot turn a down payment into a full payment |
+| `…_own_qr_codes_enum.sql` | The payment method `other`: paid by a QR code the company added itself |
+| `…_own_qr_codes.sql` | **The company's own QR codes** (`own_qr_codes`): added, renamed and deleted on the Payment Options page, besides the built-in GCash, Maya, PayPal and Wise. A payment keeps the name of the code it was paid with (`payments.method_name`) |
 
 **New tables and functions need grants.** Add `grant …` statements for them in the same migration, as
 in `…_table_privileges.sql`; row-level security then decides which rows each role sees.

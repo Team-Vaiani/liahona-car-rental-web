@@ -12,6 +12,7 @@ export type ApiErrorCode =
   | "forbidden"
   | "has_bookings"
   | "duplicate_email"
+  | "duplicate_name"
   | "invalid_transition"
   | "not_payable"
   | "method_unavailable"
