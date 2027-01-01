@@ -527,6 +527,28 @@ set role authenticated;
 select mark_booking_paid(id, 'other', false, 'GoTyme') from nr;
 reset role;
 select t.ok((select p.method::text || p.method_name from payments p join nr on nr.id = p.booking_id) = 'otherGoTyme', 'staff can correct how it was paid');
+
+-- An approved booking is confirmed only once its payment is recorded, also when staff skip the website
+select pg_temp.unpaid();
+set role authenticated;
+select t.expect_error(format($$update bookings set status = 'confirmed' where id = %L$$, id), 'invalid_transition') from nr;
+reset role;
+set role service_role;
+select report_manual_payment(nr.id, 'gcash') from nr;
+reset role;
+set role authenticated;
+select t.expect_error(format($$update bookings set status = 'confirmed' where id = %L$$, id), 'invalid_transition') from nr;
+reset role;
+alter table bookings disable trigger user;
+update bookings set status = 'pending', documents_status = 'pending' where id = (select id from nr);
+alter table bookings enable trigger user;
+set role authenticated;
+select t.expect_error(format($$update bookings set documents_status = null where id = %L$$, id), 'invalid_transition') from nr;
+update bookings set documents_status = 'verified' where id = (select id from nr);
+select t.ok((select b.status from bookings b join nr using (id)) = 'approved', 'a payment that is only reported does not confirm a booking');
+select mark_booking_paid(id) from nr;
+select t.ok((select b.status from bookings b join nr using (id)) = 'confirmed', 'recording the payment confirms it');
+reset role;
 select set_config('request.jwt.claim.sub', '', false);
 
 -- delivery and collection fees by area (PostGIS)
@@ -589,7 +611,7 @@ select t.ok(t.events((select v from t.ids where k='b1')) = 'documents_rejected,s
 select t.ok((select payload ->> 'reason' from email_outbox where event = 'documents_rejected' limit 1) = 'Blurry ID', 'the rejection reason goes with the email');
 select t.ok(t.events((select v from t.ids where k='b2')) = 'booking_cancelled,staff_booking_cancelled', 'a customer cancelling tells them and the team (an unpaid request sent nothing before)');
 select t.ok((select payload ->> 'by' from email_outbox o join bookings b on b.id = o.booking_id where b.reference = (select v from t.ids where k='b3') and o.event = 'booking_cancelled') = 'system', 'an overdue booking is cancelled by the system');
-select t.ok((select count(*) from email_outbox where event = 'staff_payment_reported') = 5, 'a customer saying they paid by QR code tells the team');
+select t.ok((select count(*) from email_outbox where event = 'staff_payment_reported') = 6, 'a customer saying they paid by QR code tells the team');
 select t.ok((select string_agg(event, ',' order by event) from email_outbox where lead_id is not null) = 'message_received,staff_new_message', 'the contact form tells the team and the visitor');
 select t.ok((select count(*) from email_outbox o join bookings b on b.id = o.booking_id where b.pickup_location = 'Office') = 0, 'bookings staff enter by hand send nothing');
 

@@ -68,6 +68,7 @@ The website (`frontend/src/api`) reads and writes these tables and calls these f
 | `…_record_payment_once.sql` | **A payment is recorded once**: `mark_booking_paid` refuses a payment staff have already recorded, so an old page cannot turn a down payment into a full payment |
 | `…_own_qr_codes_enum.sql` | The payment method `other`: paid by a QR code the company added itself |
 | `…_own_qr_codes.sql` | **The company's own QR codes** (`own_qr_codes`): added, renamed and deleted on the Payment Options page, besides the built-in GCash, Maya, PayPal and Wise. A payment keeps the name of the code it was paid with (`payments.method_name`) |
+| `…_confirm_only_paid.sql` | The database refuses to confirm an approved booking before its payment is recorded, or to remove the check of a booking |
 
 **New tables and functions need grants.** Add `grant …` statements for them in the same migration, as
 in `…_table_privileges.sql`; row-level security then decides which rows each role sees.
