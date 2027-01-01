@@ -356,7 +356,7 @@ test.describe("staff passwords", () => {
     await visit(page, "/admin/users");
     const sentAfter = new Date();
     await page.getByRole("row", { name: /Liza Manalo/ }).getByRole("button", { name: new RegExp(`^${t.users.resendInvite}`) }).click();
-    await expect(page.getByText(t.users.inviteSent)).toBeVisible();
+    await expect(page.getByText(t.users.inviteSent, { exact: true })).toBeVisible();
 
     const liza = (await latestEmail("liza.manalo@carrental.example", sentAfter)).html;
     await page.getByRole("button", { name: t.frame.logout }).click();

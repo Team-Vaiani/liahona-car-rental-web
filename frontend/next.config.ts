@@ -26,7 +26,16 @@ function onlinePayments(): "paymongo" | "demo" | "off" {
   return process.env.NEXT_PUBLIC_SHOW_MOCK_CONTROLS === "true" && !onVercel ? "demo" : "off";
 }
 
+/** Sent with every page. Other websites cannot show ours inside a frame, e.g. to trick staff into clicking a button. */
+const SECURITY_HEADERS = [
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+];
+
 const nextConfig: NextConfig = {
+  headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
   // Worked out once, when the site is built (read in src/lib/site.ts).
   env: { SITE_ADDRESS: siteAddress(), ONLINE_PAYMENTS: onlinePayments() },
   images: {
