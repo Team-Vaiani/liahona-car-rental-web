@@ -38,9 +38,12 @@ export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 export const BOOKING_STATUSES = ["pending", "approved", "confirmed", "active", "completed", "cancelled"] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
-export const PAYMENT_METHODS = ["card", "gcash", "maya", "qrph", "paypal", "wise", "pay_at_pickup"] as const;
-/** The methods that charge online. "Pay at pick-up" uses one of these for its down payment. */
-export const ONLINE_PAYMENT_METHODS = ["card", "gcash", "maya", "qrph", "paypal", "wise"] as const;
+export const PAYMENT_METHODS = ["card", "gcash", "maya", "qrph", "paypal", "wise", "other", "pay_at_pickup"] as const;
+/**
+ * The ways money is paid. "Pay at pick-up" uses one of these for its down payment. "other" is a QR code the company
+ * added itself (Payment Options): the payment keeps its name (paymentMethodName in ./payment-options.ts).
+ */
+export const ONLINE_PAYMENT_METHODS = ["card", "gcash", "maya", "qrph", "paypal", "wise", "other"] as const;
 export type OnlinePaymentMethod = (typeof ONLINE_PAYMENT_METHODS)[number];
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 /**
@@ -71,7 +74,6 @@ export type CheckoutMethod = (typeof CHECKOUT_METHODS)[number];
  * page cannot be used, the customer pays by scanning one of these and staff check the payment by hand.
  */
 export const QR_METHODS = ["gcash", "maya", "paypal", "wise"] as const satisfies readonly OnlinePaymentMethod[];
-export type QrMethod = (typeof QR_METHODS)[number];
 
 /** The photos a customer sends with a booking, checked by staff before it is confirmed. */
 export const DOCUMENT_KINDS = ["validId", "proofOfBilling", "driversLicense"] as const;

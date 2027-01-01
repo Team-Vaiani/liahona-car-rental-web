@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { content } from "@/content";
 import {
   balanceReceivedEmail,
   bookingCancelledEmail,
@@ -19,6 +18,7 @@ import {
   type RenderedEmail,
   setEmailPhone,
 } from "@/emails";
+import { paymentMethodName } from "@/lib/payment-options";
 import { balanceDue } from "@/lib/pricing";
 import type { BookingDetails } from "./bookings";
 import { fromJson, type BookingDetailsJson } from "./bookings";
@@ -48,8 +48,6 @@ interface Outgoing {
   email: RenderedEmail;
 }
 
-const methodName = (method: string) => content.enums.paymentMethod[method as keyof typeof content.enums.paymentMethod] ?? method;
-
 /** The receipt for the booking's first payment: in full, or the "Pay at pick-up" down payment. */
 function firstReceipt(
   booking: BookingDetails["booking"],
@@ -59,7 +57,7 @@ function firstReceipt(
   return {
     number: `${booking.reference}-1`,
     paidAt: payment.createdAt ?? row.created_at,
-    method: methodName(payment.downPayment?.method ?? payment.method),
+    method: paymentMethodName(payment.downPayment?.method ?? payment.method, payment.methodName),
     amount: payment.downPayment?.amount ?? payment.amount,
     balance: balanceDue(booking, payment) || null,
   };
@@ -94,7 +92,7 @@ const BOOKING_EMAILS: Record<
       balanceReceivedEmail(b, {
         number: `${booking.reference}-2`,
         paidAt: row.created_at,
-        method: methodName("pay_at_pickup"),
+        method: paymentMethodName("pay_at_pickup"),
         amount: booking.total - (payment?.downPayment?.amount ?? 0),
       }),
   },
@@ -103,7 +101,7 @@ const BOOKING_EMAILS: Record<
     render: (b, { booking, payment }) =>
       staffPaymentReportedEmail(b, {
         bookingId: booking.id,
-        method: methodName(payment?.downPayment?.method ?? payment?.method ?? ""),
+        method: payment ? paymentMethodName(payment.downPayment?.method ?? payment.method, payment.methodName) : "",
         amount: payment?.downPayment?.amount ?? payment?.amount ?? booking.total,
         receiptReference: payment?.providerRef ?? null,
       }),

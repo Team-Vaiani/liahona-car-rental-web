@@ -279,6 +279,8 @@ export interface Payment {
    * full total, and `status` stays "pending" until staff record the balance at pick-up.
    */
   downPayment?: { method: OnlinePaymentMethod; amount: number } | null;
+  /** The name of the QR code it was paid with, when that is one the company added itself (method "other"). */
+  methodName?: string | null;
   createdAt: string;
 }
 
@@ -287,7 +289,12 @@ export interface Payment {
  * company's own QR code is paid by scanning it, and staff mark the booking paid once the money arrives.
  */
 export interface PaymentOption {
+  /** Tells the options apart: the method, or the id of a QR code the company added itself. */
+  key: string;
+  /** "other" for a QR code the company added itself. */
   method: PaymentMethod;
+  /** What customers and staff see, e.g. "GCash" or the name the company gave its QR code. */
+  name: string;
   /** Offered to customers on the pay page. */
   enabled: boolean;
   /** Public link to the picture of the company's QR code (e.g. their GCash QR), or null. */

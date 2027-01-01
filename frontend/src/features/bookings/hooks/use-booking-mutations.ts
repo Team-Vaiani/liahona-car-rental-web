@@ -19,7 +19,8 @@ import { useToast } from "@/components/ui";
 import { content } from "@/content";
 import { activityKeys } from "@/features/activities/hooks/use-activities";
 import { bookingKeys, customerKeys } from "@/features/shared/query-keys";
-import { needsDocuments, type BookingStatus, type OnlinePaymentMethod } from "@/lib/constants";
+import { needsDocuments, type BookingStatus, } from "@/lib/constants";
+import type { PaidWith } from "../components/paid-with-field";
 
 const t = content.admin.bookings;
 
@@ -70,8 +71,8 @@ export function useBookingMutations() {
       },
     }),
     markBookingPaid: useMutation({
-      mutationFn: ({ id, method, downPaymentOnly }: { id: string; method: OnlinePaymentMethod | null; downPaymentOnly: boolean }) =>
-        markBookingPaid(id, method, downPaymentOnly),
+      mutationFn: ({ id, paidWith, downPaymentOnly }: { id: string; paidWith: PaidWith; downPaymentOnly: boolean }) =>
+        markBookingPaid(id, paidWith.method, downPaymentOnly, paidWith.name),
       onSuccess: (_, { downPaymentOnly }) => {
         refresh();
         toast({ title: downPaymentOnly ? t.detail.markPaidInFull.downPaymentDone : t.detail.markPaidInFull.done, variant: "success" });

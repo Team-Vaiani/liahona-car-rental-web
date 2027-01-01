@@ -1,8 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { QR_METHODS } from "@/lib/constants";
-import { MAX_INSTRUCTIONS_LENGTH, MAX_QR_IMAGE_BYTES, QR_IMAGE_TYPES } from "@/api/payment-options";
+import { MAX_INSTRUCTIONS_LENGTH, QR_IMAGE_TYPES } from "@/api/payment-options";
 import {
   Accordion,
   AccordionContent,
@@ -15,14 +14,17 @@ import {
   ErrorState,
   FormField,
   ImageIcon,
+  Input,
   Skeleton,
   Switch,
   Textarea,
 } from "@/components/ui";
 import { content } from "@/content";
+import { isQrOption } from "@/lib/payment-options";
 import { ONLINE_PAYMENTS } from "@/lib/site";
 import type { PaymentOption } from "@/types";
 import { usePaymentOptionMutations, usePaymentOptions } from "../hooks/use-payment-options";
+import { AddQrCode, qrFileError, qrNameError } from "./add-qr-code";
 
 const t = content.admin.paymentOptions;
 /** The QR codes are how customers pay while online payments are off, and otherwise only the fallback. */
@@ -36,7 +38,7 @@ const words = ONLINE_PAYMENTS ? { ...t, withCode: t.qr.withCode } : { ...t, ...t
 export function PaymentOptionsList() {
   const options = usePaymentOptions();
   const downPayment = options.data?.find((option) => option.method === "pay_at_pickup");
-  const qrOptions = options.data?.filter((option) => (QR_METHODS as readonly string[]).includes(option.method)) ?? [];
+  const qrOptions = options.data?.filter(isQrOption) ?? [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,15 +89,18 @@ export function PaymentOptionsList() {
           </section>
 
           <section aria-labelledby="payment-qr-heading" className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <h2 id="payment-qr-heading" className="text-xl">
-                {words.qrTitle}
-              </h2>
-              <p className="max-w-narrow text-muted">{words.qrDescription}</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="flex flex-col gap-1">
+                <h2 id="payment-qr-heading" className="text-xl">
+                  {words.qrTitle}
+                </h2>
+                <p className="max-w-narrow text-muted">{words.qrDescription}</p>
+              </div>
+              <AddQrCode names={qrOptions.map((option) => option.name)} />
             </div>
             <Accordion>
               {qrOptions.map((option) => (
-                <QrItem key={option.method} option={option} />
+                <QrItem key={option.key} option={option} names={qrOptions.filter((o) => o !== option).map((o) => o.name)} />
               ))}
             </Accordion>
           </section>
@@ -110,11 +115,11 @@ function ShownBadge({ shown }: { shown: boolean }) {
 }
 
 /** One of the company's QR codes: offered or not, the picture, and the instructions shown with it. */
-function QrItem({ option }: { option: PaymentOption }) {
-  const label = content.enums.paymentMethod[option.method];
+function QrItem({ option, names }: { option: PaymentOption; names: string[] }) {
+  const label = option.name;
 
   return (
-    <AccordionItem value={option.method}>
+    <AccordionItem value={option.key}>
       <AccordionTrigger
         aside={
           <>
@@ -129,6 +134,7 @@ function QrItem({ option }: { option: PaymentOption }) {
         <EnabledSwitch option={option} label={label} qr />
         <QrCode option={option} label={label} />
         <Instructions key={option.instructions} option={option} />
+        {option.method === "other" && <OwnQrCode key={option.name} option={option} names={names} />}
       </AccordionContent>
     </AccordionItem>
   );
@@ -144,7 +150,7 @@ function EnabledSwitch({ option, label, qr = false }: { option: PaymentOption; l
         checked={option.enabled}
         disabled={setEnabled.isPending}
         aria-describedby={`${id}-hint`}
-        onCheckedChange={(enabled) => setEnabled.mutate({ method: option.method, enabled })}
+        onCheckedChange={(enabled) => setEnabled.mutate({ option, enabled })}
       />
       <div className="flex flex-col gap-0.5">
         <label htmlFor={id} className="font-medium">
@@ -169,10 +175,9 @@ function QrCode({ option, label }: { option: PaymentOption; label: string }) {
   function pick(file: File | undefined) {
     if (inputRef.current) inputRef.current.value = "";
     if (!file) return;
-    if (!(QR_IMAGE_TYPES as readonly string[]).includes(file.type)) return setFileError(t.qr.wrongType);
-    if (file.size > MAX_QR_IMAGE_BYTES) return setFileError(t.qr.tooLarge);
-    setFileError(null);
-    uploadQr.mutate({ method: option.method, file });
+    const error = qrFileError(file);
+    setFileError(error);
+    if (!error) uploadQr.mutate({ option, file });
   }
 
   return (
@@ -240,7 +245,7 @@ function QrCode({ option, label }: { option: PaymentOption; label: string }) {
         confirmLabel={t.qr.remove}
         cancelLabel={content.admin.common.cancel}
         loading={removeQr.isPending}
-        onConfirm={() => removeQr.mutate(option.method, { onSettled: () => setConfirmingRemove(false) })}
+        onConfirm={() => removeQr.mutate(option, { onSettled: () => setConfirmingRemove(false) })}
       />
     </section>
   );
@@ -259,7 +264,7 @@ function Instructions({ option }: { option: PaymentOption }) {
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!tooLong && changed) setInstructions.mutate({ method: option.method, instructions: text });
+        if (!tooLong && changed) setInstructions.mutate({ option, instructions: text });
       }}
     >
       <FormField label={t.instructionsLabel} hint={t.instructionsHint} error={tooLong ? t.instructionsTooLong : undefined}>
@@ -271,5 +276,53 @@ function Instructions({ option }: { option: PaymentOption }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Renaming or deleting a QR code the company added itself. */
+function OwnQrCode({ option, names }: { option: PaymentOption; names: string[] }) {
+  const { renameOwn, deleteOwn } = usePaymentOptionMutations();
+  const [name, setName] = useState(option.name);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const error = qrNameError(name, names);
+  const changed = name.trim() !== option.name;
+
+  return (
+    <>
+      <form
+        noValidate
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!error && changed) renameOwn.mutate({ option, name });
+        }}
+      >
+        <FormField label={t.own.name} hint={t.own.nameHint} error={error ?? undefined}>
+          <Input value={name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
+        </FormField>
+        <div>
+          <Button type="submit" variant="outline" size="sm" disabled={!changed || error !== null} loading={renameOwn.isPending}>
+            {t.own.rename}
+          </Button>
+        </div>
+      </form>
+
+      <div className="border-t border-border pt-6">
+        <Button variant="danger" size="sm" onClick={() => setConfirmingDelete(true)}>
+          {t.own.delete}
+          <span className="sr-only"> ({option.name})</span>
+        </Button>
+      </div>
+      <ConfirmModal
+        open={confirmingDelete}
+        onOpenChange={setConfirmingDelete}
+        title={t.own.deleteTitle(option.name)}
+        description={t.own.deleteDescription}
+        confirmLabel={t.own.delete}
+        cancelLabel={content.admin.common.cancel}
+        loading={deleteOwn.isPending}
+        onConfirm={() => deleteOwn.mutate(option, { onSettled: () => setConfirmingDelete(false) })}
+      />
+    </>
   );
 }

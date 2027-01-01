@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Alert, Button, Checkbox, ErrorState, FieldGroup, NewTabLink, Price, RadioGroup, Skeleton } from "@/components/ui";
 import { content } from "@/content";
 import { formatCurrency } from "@/lib/currency";
-import type { PaymentPlan, QrMethod } from "@/lib/constants";
+import type { PaymentPlan } from "@/lib/constants";
 import { splitCancellation, splitDownPayment } from "@/lib/pricing";
 import { ONLINE_PAYMENTS } from "@/lib/site";
 import { phoneHref, phoneNumbers } from "@/lib/site-content";
@@ -64,15 +64,15 @@ function QrFallback({ amount, payment }: { amount: number; payment: PayBookingSt
         <p className="text-sm text-muted">{ONLINE_PAYMENTS ? t.qrFallback.description : t.offline.qrDescription}</p>
       </div>
 
-      {payment.qrMethods.length > 1 && (
+      {payment.qrOptions.length > 1 && (
         <FieldGroup label={t.qrFallback.methodLabel}>
           <RadioGroup
             name="qr-method"
-            value={payment.qrMethod ?? undefined}
-            onValueChange={(value) => payment.selectQrMethod(value as QrMethod)}
-            options={payment.qrMethods.map((value) => ({
-              value,
-              label: content.enums.paymentMethod[value],
+            value={payment.qrOption?.key}
+            onValueChange={payment.selectQr}
+            options={payment.qrOptions.map((option) => ({
+              value: option.key,
+              label: option.name,
               disabled: payment.isBusy,
             }))}
           />
@@ -253,7 +253,7 @@ export function PaymentForm({ total, payment, phone }: { total: number; payment:
     );
   }
 
-  if (!ONLINE_PAYMENTS && payment.qrMethods.length === 0) return <ContactToPay reference={payment.reference} phone={phone} />;
+  if (!ONLINE_PAYMENTS && payment.qrOptions.length === 0) return <ContactToPay reference={payment.reference} phone={phone} />;
 
   return (
     <div className="flex flex-col gap-6">

@@ -17,7 +17,6 @@ import {
   ErrorState,
   FormField,
   Modal,
-  Select,
   Skeleton,
   Textarea,
 } from "@/components/ui";
@@ -27,14 +26,16 @@ import { BookingSummary } from "@/features/booking/components/booking-summary";
 import { DocumentGallery } from "@/features/booking/components/document-gallery";
 import { summaryFromBooking } from "@/features/booking/summary";
 import { BOOKING_TRANSITIONS, isPaymentOverdue, paymentDeadline } from "@/lib/booking-status";
-import { ONLINE_PAYMENT_METHODS, type BookingStatus, type OnlinePaymentMethod } from "@/lib/constants";
+import { type BookingStatus } from "@/lib/constants";
 import { formatCurrency } from "@/lib/currency";
 import { formatDateTime } from "@/lib/dates";
+import { paymentMethodName } from "@/lib/payment-options";
 import { amountOwed, balanceDue as balanceLeft, splitDownPayment } from "@/lib/pricing";
 import { useBookingMutations } from "../hooks/use-booking-mutations";
 import { useBooking } from "../hooks/use-bookings";
 import { BookingChanges, ChangeBooking } from "./change-booking";
 import { CancelPaidBooking, NoShowException, RefundDifference } from "./cancel-paid-booking";
+import { PaidWithField, type PaidWith } from "./paid-with-field";
 import { PaymentProof } from "./payment-proof";
 import { QuickReasons } from "./quick-reasons";
 import { BookingStatusBadge, PaymentStatusBadge } from "./booking-status-badge";
@@ -50,9 +51,9 @@ export function BookingDetail({ id }: { id: string }) {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   /** "Mark as paid in full": how it was paid, while the dialog is open. */
-  const [paidWith, setPaidWith] = useState<OnlinePaymentMethod | null>(null);
+  const [paidWith, setPaidWith] = useState<PaidWith | null>(null);
   /** "Mark down payment received": how it was paid, while the dialog is open. */
-  const [downPaidWith, setDownPaidWith] = useState<OnlinePaymentMethod | null>(null);
+  const [downPaidWith, setDownPaidWith] = useState<PaidWith | null>(null);
   const [confirmingNotReceived, setConfirmingNotReceived] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -128,11 +129,10 @@ export function BookingDetail({ id }: { id: string }) {
     (payment.status === "paid" ||
       payment.status === "processing" ||
       (payment.status === "pending" && !!payment.downPayment));
-  const reportedWith: OnlinePaymentMethod | null = reported
-    ? reported.method === "pay_at_pickup"
-      ? (reported.downPayment?.method ?? null)
-      : reported.method
-    : null;
+  const reportedMethod = reported?.method === "pay_at_pickup" ? reported.downPayment?.method : reported?.method;
+  /** What the "Paid with" lists start on: how the customer says they paid. */
+  const reportedWith: PaidWith = { method: reportedMethod ?? "gcash", name: reported?.methodName ?? null };
+  const reportedName = paymentMethodName(reportedWith.method, reportedWith.name);
 
   function reject() {
     if (!reason.trim()) {
@@ -260,8 +260,8 @@ export function BookingDetail({ id }: { id: string }) {
                 (reported ? (
                   <p className="text-sm font-medium">
                     {reported.method === "pay_at_pickup"
-                      ? t.markPaidInFull.reportedDownPayment(content.enums.paymentMethod[reportedWith ?? "gcash"])
-                      : t.markPaidInFull.reported(content.enums.paymentMethod[reportedWith ?? "gcash"])}
+                      ? t.markPaidInFull.reportedDownPayment(reportedName)
+                      : t.markPaidInFull.reported(reportedName)}
                   </p>
                 ) : (
                   payment === null && (
@@ -291,14 +291,14 @@ export function BookingDetail({ id }: { id: string }) {
                     variant={reported?.method === "pay_at_pickup" ? "outline" : "primary"}
                     className={reported?.method === "pay_at_pickup" ? "order-1" : undefined}
                     disabled={markBookingPaid.isPending}
-                    onClick={() => setPaidWith(reportedWith ?? "gcash")}
+                    onClick={() => setPaidWith(reportedWith)}
                   >
                     {t.markPaidInFull.button}
                   </Button>
                   <Button
                     variant={reported?.method === "pay_at_pickup" ? "primary" : "outline"}
                     disabled={markBookingPaid.isPending}
-                    onClick={() => setDownPaidWith(reportedWith ?? "gcash")}
+                    onClick={() => setDownPaidWith(reportedWith)}
                   >
                     {t.markPaidInFull.downPaymentButton}
                   </Button>
@@ -396,7 +396,7 @@ export function BookingDetail({ id }: { id: string }) {
                 <dl className="flex flex-col gap-2">
                   <div>
                     <dt className="text-sm text-muted">{t.method}</dt>
-                    <dd className="font-medium">{content.enums.paymentMethod[payment.method]}</dd>
+                    <dd className="font-medium">{paymentMethodName(payment.method, payment.methodName)}</dd>
                   </div>
                   <div>
                     <dt className="text-sm text-muted">{t.amount}</dt>
@@ -407,8 +407,8 @@ export function BookingDetail({ id }: { id: string }) {
                       <div>
                         <dt className="text-sm text-muted">
                           {payment.status === "processing"
-                            ? t.downPaymentReported(content.enums.paymentMethod[payment.downPayment.method])
-                            : t.downPayment(content.enums.paymentMethod[payment.downPayment.method])}
+                            ? t.downPaymentReported(paymentMethodName(payment.downPayment.method, payment.methodName))
+                            : t.downPayment(paymentMethodName(payment.downPayment.method, payment.methodName))}
                         </dt>
                         <dd className="font-medium">{formatCurrency(payment.downPayment.amount)}</dd>
                       </div>
@@ -523,8 +523,9 @@ export function BookingDetail({ id }: { id: string }) {
             <Button
               loading={markBookingPaid.isPending}
               onClick={() =>
+                paidWith &&
                 markBookingPaid.mutate(
-                  { id: booking.id, method: paidWith, downPaymentOnly: false },
+                  { id: booking.id, paidWith, downPaymentOnly: false },
                   { onSettled: () => setPaidWith(null) },
                 )
               }
@@ -534,15 +535,7 @@ export function BookingDetail({ id }: { id: string }) {
           </>
         }
       >
-        <FormField label={t.markPaidInFull.methodLabel}>
-          <Select value={paidWith ?? ""} onChange={(e) => setPaidWith(e.target.value as OnlinePaymentMethod)}>
-            {ONLINE_PAYMENT_METHODS.map((method) => (
-              <option key={method} value={method}>
-                {content.enums.paymentMethod[method]}
-              </option>
-            ))}
-          </Select>
-        </FormField>
+        {paidWith && <PaidWithField value={paidWith} onChange={setPaidWith} />}
       </Modal>
 
       <Modal
@@ -562,8 +555,9 @@ export function BookingDetail({ id }: { id: string }) {
             <Button
               loading={markBookingPaid.isPending}
               onClick={() =>
+                downPaidWith &&
                 markBookingPaid.mutate(
-                  { id: booking.id, method: downPaidWith, downPaymentOnly: true },
+                  { id: booking.id, paidWith: downPaidWith, downPaymentOnly: true },
                   { onSettled: () => setDownPaidWith(null) },
                 )
               }
@@ -573,15 +567,7 @@ export function BookingDetail({ id }: { id: string }) {
           </>
         }
       >
-        <FormField label={t.markPaidInFull.methodLabel}>
-          <Select value={downPaidWith ?? ""} onChange={(e) => setDownPaidWith(e.target.value as OnlinePaymentMethod)}>
-            {ONLINE_PAYMENT_METHODS.map((method) => (
-              <option key={method} value={method}>
-                {content.enums.paymentMethod[method]}
-              </option>
-            ))}
-          </Select>
-        </FormField>
+        {downPaidWith && <PaidWithField value={downPaidWith} onChange={setDownPaidWith} />}
       </Modal>
 
       <ConfirmModal

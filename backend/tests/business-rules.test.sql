@@ -469,6 +469,66 @@ set role anon;
 select t.expect_error(format('select payment_not_received(%L)', gen_random_uuid()), 'permission denied');
 reset role;
 
+-- QR codes the company adds itself: the "Payment options" permission manages them, and a payment keeps the name
+set role anon;
+select t.expect_error($$insert into own_qr_codes (name) values ('BPI')$$, 'permission denied');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
+set role authenticated;
+select t.expect_error($$insert into own_qr_codes (name) values ('BPI')$$, 'row-level security');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+set role authenticated;
+insert into own_qr_codes (name, qr_image_path) values ('BPI', 'other/bpi.png'), ('GoTyme', null);
+select t.expect_error($$insert into own_qr_codes (name) values ('bpi')$$, 'own_qr_codes_name_key');
+select t.expect_error($$insert into own_qr_codes (name) values (' ')$$, 'own_qr_codes_name_check');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
+set role authenticated;
+update own_qr_codes set name = 'X';
+delete from own_qr_codes;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+select t.ok((select count(*) from own_qr_codes where name in ('BPI', 'GoTyme')) = 2, 'visitors read own QR codes; a role without the page cannot change them');
+reset role;
+create function pg_temp.unpaid() returns void language sql as $$
+  delete from payments where booking_id = (select id from nr);
+  alter table bookings disable trigger user;
+  update bookings set status = 'approved' where id = (select id from nr);
+  alter table bookings enable trigger user;
+$$;
+select pg_temp.unpaid();
+set role service_role;
+select t.expect_error(format($$select report_manual_payment(%L, 'other')$$, id), 'method_unavailable') from nr;
+select t.expect_error(format($$select report_manual_payment(%L, 'other', null, null, null, %L)$$, nr.id, q.id), 'method_unavailable') from nr, own_qr_codes q where q.name = 'GoTyme';
+select report_manual_payment(nr.id, 'pay_at_pickup', 'other', '888', null, q.id) from nr, own_qr_codes q where q.name = 'BPI';
+reset role;
+select t.ok((select p.method::text || p.down_payment_method || p.method_name || p.status from payments p join nr on nr.id = p.booking_id) = 'pay_at_pickupotherBPIprocessing',
+  'a down payment by an own QR code keeps its name');
+delete from own_qr_codes where name = 'BPI';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+set role authenticated;
+select mark_booking_paid(id, null, true) from nr;
+select t.ok((select p.down_payment_method::text || p.method_name || p.status from payments p join nr on nr.id = p.booking_id) = 'otherBPIpending',
+  'staff confirm it as reported, also after the QR code was deleted');
+reset role;
+select pg_temp.unpaid();
+set role authenticated;
+select t.expect_error(format($$select mark_booking_paid(%L, 'other')$$, id), 'invalid_input') from nr;
+select mark_booking_paid(id, 'other', false, 'GoTyme') from nr;
+select t.ok((select p.method::text || p.method_name || p.status from payments p join nr on nr.id = p.booking_id) = 'otherGoTymepaid', 'staff record a payment by an own QR code');
+reset role;
+select pg_temp.unpaid();
+set role service_role;
+select report_manual_payment(nr.id, 'gcash') from nr;
+reset role;
+set role authenticated;
+select mark_booking_paid(id, 'other', false, 'GoTyme') from nr;
+reset role;
+select t.ok((select p.method::text || p.method_name from payments p join nr on nr.id = p.booking_id) = 'otherGoTyme', 'staff can correct how it was paid');
+select set_config('request.jwt.claim.sub', '', false);
+
 -- delivery and collection fees by area (PostGIS)
 set role anon;
 select t.ok(delivery_quote(9.7392, 118.7353) = '{"area":"city","name":"Puerto Princesa City","delivery_fee":300,"collection_fee":300}'::jsonb, 'city centre: ₱300 each way');
@@ -529,7 +589,7 @@ select t.ok(t.events((select v from t.ids where k='b1')) = 'documents_rejected,s
 select t.ok((select payload ->> 'reason' from email_outbox where event = 'documents_rejected' limit 1) = 'Blurry ID', 'the rejection reason goes with the email');
 select t.ok(t.events((select v from t.ids where k='b2')) = 'booking_cancelled,staff_booking_cancelled', 'a customer cancelling tells them and the team (an unpaid request sent nothing before)');
 select t.ok((select payload ->> 'by' from email_outbox o join bookings b on b.id = o.booking_id where b.reference = (select v from t.ids where k='b3') and o.event = 'booking_cancelled') = 'system', 'an overdue booking is cancelled by the system');
-select t.ok((select count(*) from email_outbox where event = 'staff_payment_reported') = 3, 'a customer saying they paid by QR code tells the team');
+select t.ok((select count(*) from email_outbox where event = 'staff_payment_reported') = 5, 'a customer saying they paid by QR code tells the team');
 select t.ok((select string_agg(event, ',' order by event) from email_outbox where lead_id is not null) = 'message_received,staff_new_message', 'the contact form tells the team and the visitor');
 select t.ok((select count(*) from email_outbox o join bookings b on b.id = o.booking_id where b.pickup_location = 'Office') = 0, 'bookings staff enter by hand send nothing');
 

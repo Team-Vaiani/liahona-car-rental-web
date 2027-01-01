@@ -2,6 +2,7 @@ import type { BookingDetails } from "@/api/bookings";
 import { content } from "@/content";
 import { OUTSIDE_AREA, type DeliveryQuote, type GeoPoint } from "@/lib/delivery";
 import { MAPS_API_KEY } from "@/lib/maps";
+import { paymentMethodName } from "@/lib/payment-options";
 import { amountOwed, balanceDue, splitDownPayment, type Quote } from "@/lib/pricing";
 import { countRentalDays } from "@/lib/rental";
 import type { Vehicle } from "@/types";
@@ -185,12 +186,12 @@ export function summaryFromBooking(
           amount: payment.downPayment.amount,
           balance: balanceDue(booking, payment),
           // Not "paid" yet while staff check a payment made by QR code.
-          paidWith: payment.status === "processing" ? null : content.enums.paymentMethod[payment.downPayment.method],
+          paidWith: payment.status === "processing" ? null : paymentMethodName(payment.downPayment.method, payment.methodName),
         }
       : split
         ? { amount: split.downPayment, balance: split.balance, paidWith: null }
         : null,
     renter: { name: customer.name, email: customer.email, phone: customer.phone },
-    payment: payment ? content.enums.paymentMethod[payment.method] : null,
+    payment: payment ? paymentMethodName(payment.method, payment.methodName) : null,
   };
 }
